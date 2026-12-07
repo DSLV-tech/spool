@@ -1,0 +1,1037 @@
+import * as THREE from 'three';
+import type RAPIER from '@dimforge/rapier3d';
+import { restyle, type Props } from './props';
+import {
+  fabricTexture,
+  puffTexture,
+  rulerTexture,
+  spongeTexture,
+  threadTexture,
+  wickerTexture,
+  glowTexture,
+  windowTexture,
+  woodTexture,
+} from './textures';
+
+type Rapier = typeof RAPIER;
+
+/** Il piano del tavolo: tutto poggia qui, ed è coperto di spilli caduti. */
+export const TABLE_Y = -8;
+
+/**
+ * Piattaforma che va e viene. I suoi collider non hanno un corpo rigido: li spostiamo noi a ogni passo.
+ * Con un corpo cinematico il character controller di Rapier ne usa la velocità e, a contatto, a un passo
+ * blocca e al successivo raddoppia lo spostamento, o lascia attraversare i pezzi (il manico del ferro).
+ */
+export interface Mover {
+  /** Il collider su cui si sta in piedi. */
+  collider: RAPIER.Collider;
+  /** Tutti i suoi collider, ciascuno con lo scarto dalla posizione della piattaforma. */
+  parts: { collider: RAPIER.Collider; offset: THREE.Vector3 }[];
+  mesh: THREE.Object3D;
+  base: THREE.Vector3;
+  axis: THREE.Vector3;
+  /** Dove sta al tempo t, da −1 a +1 lungo `axis` attorno a `base`. Dipende solo dal tempo. */
+  wave: (t: number) => number;
+  pos: THREE.Vector3;
+  /** Spostamento dell'ultimo passo: chi ci sta sopra viene trascinato di tanto. */
+  delta: THREE.Vector3;
+}
+
+export interface Collectible {
+  mesh: THREE.Object3D;
+  pos: THREE.Vector3;
+  taken: boolean;
+}
+
+export interface Checkpoint {
+  pos: THREE.Vector3;
+  /** Il metallo del ditale: diventa d'oro quando il punto di ripartenza si accende. */
+  metal: THREE.MeshStandardMaterial;
+  active: boolean;
+}
+
+export interface Anchor {
+  pos: THREE.Vector3;
+  head: THREE.MeshStandardMaterial;
+  ring: THREE.Mesh;
+}
+
+/** Piattaforma che gira attorno a un perno verticale e porta con sé chi ci sta sopra. */
+export interface Rotator {
+  /** Senza corpo rigido, come i Mover: lo giriamo noi a ogni passo. */
+  collider: RAPIER.Collider;
+  mesh: THREE.Object3D;
+  pivot: THREE.Vector3;
+  length: number;
+  speed: number;
+  /** Angolo a tempo zero: l'angolo dipende solo dal tempo, così una ripartenza rifà gli stessi giri. */
+  phase: number;
+  angle: number;
+  /** Rotazione dell'ultimo passo, in radianti. */
+  delta: number;
+}
+
+/** Stoffa trascinata dal trasportatore della macchina: spinge chi ci cammina sopra. */
+export interface Conveyor {
+  collider: RAPIER.Collider;
+  velocity: THREE.Vector3;
+  texture: THREE.Texture;
+  /** Metri di stoffa per ripetizione della texture, lungo x. */
+  tile: number;
+}
+
+/** Ago (o spillo dritto) che punge: se Spool lo tocca, si riparte. Con `rate` 0 sta fermo. */
+export interface Needle {
+  x: number;
+  z: number;
+  /** Quota della punta quando è giù e quando è su. */
+  low: number;
+  high: number;
+  /** Colpi al secondo; la discesa occupa la prima parte di ogni ciclo. */
+  rate: number;
+  phase: number;
+  /** Quanto è lungo, dalla punta in su. */
+  height: number;
+  tip: number;
+  mesh: THREE.Object3D;
+}
+
+/** Spugna: chi ci atterra sopra viene rilanciato in alto a `speed`. */
+export interface Bouncer {
+  collider: RAPIER.Collider;
+  speed: number;
+  mesh: THREE.Object3D;
+  /** Da 1 a 0 dopo un rimbalzo: schiaccia la spugna per un attimo. */
+  squash: number;
+}
+
+/** Colonna di vapore tra le quote `bottom` e `top`: spinge in su e tiene sospesi in cima. */
+export interface Steam {
+  x: number;
+  z: number;
+  bottom: number;
+  top: number;
+  radius: number;
+  puffs: THREE.Sprite[];
+}
+
+/**
+ * Ferro da stiro caldo che va avanti e indietro (il movimento è il suo Mover). Ci si può stare sopra;
+ * chi lo tocca più in basso del bordo della scocca si scotta e riparte.
+ */
+export interface HotIron {
+  mover: Mover;
+  halfX: number;
+  halfZ: number;
+  /** Quota della scocca su cui si sta in piedi, sopra la base della piastra. */
+  deck: number;
+}
+
+export interface Level {
+  spawn: THREE.Vector3;
+  /** Direzione iniziale della camera (yaw): la strada va da quella parte. */
+  startYaw: number;
+  movers: Mover[];
+  rotators: Rotator[];
+  conveyors: Conveyor[];
+  needles: Needle[];
+  bouncers: Bouncer[];
+  steams: Steam[];
+  irons: HotIron[];
+  collectibles: Collectible[];
+  checkpoints: Checkpoint[];
+  anchors: Anchor[];
+  goal: { pos: THREE.Vector3; mesh: THREE.Object3D };
+  /** Sotto questa quota si è caduti sugli spilli del tavolo. */
+  killY: number;
+  /** Verso il sole (vettore unitario): la luce entra dalla finestra, davanti alla strada del livello. */
+  sunDir: THREE.Vector3;
+}
+
+const THREAD_COLORS = ['#c8372d', '#2f6f8f', '#e0a82e', '#5d8f4e', '#8a4f9e', '#e07a5f', '#3d5a80'];
+const BUTTON_COLORS = ['#e07a5f', '#3d85c6', '#f2cc8f', '#81b29a', '#c8372d', '#8a4f9e'];
+
+export class Builder {
+  readonly level: Level;
+  private colorIndex = 0;
+
+  constructor(
+    private readonly R: Rapier,
+    private readonly world: RAPIER.World,
+    private readonly scene: THREE.Scene,
+    private readonly props: Props,
+  ) {
+    this.level = {
+      spawn: new THREE.Vector3(0, 1.2, 0),
+      startYaw: 0,
+      movers: [],
+      rotators: [],
+      conveyors: [],
+      needles: [],
+      bouncers: [],
+      steams: [],
+      irons: [],
+      collectibles: [],
+      checkpoints: [],
+      anchors: [],
+      goal: { pos: new THREE.Vector3(), mesh: new THREE.Group() },
+      killY: TABLE_Y + 2,
+      sunDir: new THREE.Vector3(0, 0.4, -1).normalize(),
+    };
+  }
+
+  add(mesh: THREE.Object3D, shadows = true): void {
+    if (shadows) {
+      mesh.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          o.castShadow = true;
+          o.receiveShadow = true;
+        }
+      });
+    }
+    this.scene.add(mesh);
+  }
+
+  private nextThread(): string {
+    return THREAD_COLORS[this.colorIndex++ % THREAD_COLORS.length]!;
+  }
+
+  /** Un rocchetto singolo appoggiato a quota `bottom`, alto `h`. Solo grafica. */
+  private spoolMesh(x: number, bottom: number, z: number, r: number, h: number, color: string): THREE.Group {
+    const g = new THREE.Group();
+    const flange = Math.min(0.35, h * 0.1);
+    const core = this.props.get('anima');
+    core.scale.set(r * 0.84, h - flange * 2, r * 0.84);
+    core.position.y = h / 2;
+    restyle(core, 'filo', (m) => {
+      m.color.set('#ffffff');
+      m.map = threadTexture(color).clone();
+      m.map.repeat.set(Math.round(r * 3), Math.max(1, Math.round(h / 1.5)));
+      m.map.needsUpdate = true;
+    });
+    g.add(core);
+    for (const y of [flange / 2, h - flange / 2]) {
+      const f = this.props.get('flangia');
+      f.scale.set(r, flange / 0.1, r);
+      f.position.y = y;
+      g.add(f);
+    }
+    g.position.set(x, bottom, z);
+    return g;
+  }
+
+  /** Una colonna di rocchetti impilati dal tavolo fino a `topY`: il piano su cui si cammina. */
+  spool(x: number, z: number, topY: number, r: number): void {
+    const total = topY - TABLE_Y;
+    const n = Math.max(1, Math.ceil(total / (r * 2.6 + 1.5)));
+    const h = total / n;
+    for (let i = 0; i < n; i++) {
+      const ri = i === n - 1 ? r : r * (1.08 + 0.06 * (n - i));
+      this.add(this.spoolMesh(x, TABLE_Y + i * h, z, ri, h, this.nextThread()));
+    }
+    this.world.createCollider(
+      this.R.ColliderDesc.cylinder(total / 2, r).setTranslation(x, TABLE_Y + total / 2, z),
+    );
+  }
+
+  private buttonMesh(r: number, thick: number, color: string): THREE.Object3D {
+    const b = this.props.get('bottone');
+    b.scale.set(r, thick / 0.31, r);
+    restyle(b, 'bottone', (m) => m.color.set(color));
+    return b;
+  }
+
+  /**
+   * Bottone che va e viene lungo `axis` (ampiezza compresa nel vettore); `wave` dice dove sta al tempo t,
+   * da −1 a +1: `swing` per un andirivieni continuo, `liftWave` per un ascensore che sosta ai capi.
+   */
+  movingButton(base: THREE.Vector3, axis: THREE.Vector3, wave: (t: number) => number, r = 1.4): void {
+    const color = BUTTON_COLORS[this.level.movers.length % BUTTON_COLORS.length]!;
+    const mesh = this.buttonMesh(r, 0.45, color);
+    const collider = this.world.createCollider(this.R.ColliderDesc.cylinder(0.225, r).setTranslation(base.x, base.y - 0.225, base.z));
+    this.add(mesh);
+    const pos = base.clone().setY(base.y - 0.225);
+    mesh.position.copy(pos);
+    this.level.movers.push({
+      collider,
+      parts: [{ collider, offset: new THREE.Vector3() }],
+      mesh,
+      base: pos.clone(),
+      axis,
+      wave,
+      pos,
+      delta: new THREE.Vector3(),
+    });
+  }
+
+  /** Metro da sarta lungo x, con la faccia superiore a quota 0. */
+  private rulerMesh(length: number, width: number): THREE.Mesh {
+    const tex = rulerTexture().clone();
+    tex.repeat.set(length / 6, 1);
+    tex.needsUpdate = true;
+    const top = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 });
+    const edge = new THREE.MeshStandardMaterial({ color: '#d9b53a', roughness: 0.5 });
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(length, 0.1, width), [edge, edge, top, edge, edge, edge]);
+    mesh.geometry.translate(0, -0.05, 0);
+    return mesh;
+  }
+
+  /** Metro a nastro steso come passerella, da `from` a `to` alla stessa quota. */
+  ruler(from: THREE.Vector3, to: THREE.Vector3, width = 1.5): void {
+    const length = from.distanceTo(to);
+    const mesh = this.rulerMesh(length, width);
+    const mid = from.clone().add(to).multiplyScalar(0.5);
+    mesh.position.copy(mid);
+    mesh.rotation.y = Math.atan2(-(to.z - from.z), to.x - from.x);
+    this.add(mesh);
+    const q = mesh.quaternion;
+    this.world.createCollider(
+      this.R.ColliderDesc.cuboid(length / 2, 0.05, width / 2)
+        .setTranslation(mid.x, mid.y - 0.05, mid.z)
+        .setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }),
+    );
+  }
+
+  /** Metro che gira come la lancetta di un orologio sopra un rocchetto: `pivot` è la quota su cui si cammina. */
+  rotatingRuler(pivot: THREE.Vector3, length: number, speed: number, phase = 0, width = 1.6): void {
+    this.spool(pivot.x, pivot.z, pivot.y - 0.25, 1.2);
+    // Lo scarto in giù è sull'asse di rotazione: girare non lo sposta.
+    const collider = this.world.createCollider(
+      this.R.ColliderDesc.cuboid(length / 2, 0.05, width / 2).setTranslation(pivot.x, pivot.y - 0.05, pivot.z),
+    );
+    const mesh = new THREE.Group();
+    mesh.add(this.rulerMesh(length, width));
+    const hub = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 0.45, 0.25, 20),
+      new THREE.MeshStandardMaterial({ color: '#c99a3c', metalness: 1, roughness: 0.3 }),
+    );
+    hub.position.y = 0.05;
+    mesh.add(hub);
+    mesh.position.copy(pivot);
+    this.add(mesh);
+    this.level.rotators.push({ collider, mesh, pivot: pivot.clone(), length, speed, phase, angle: phase, delta: 0 });
+  }
+
+  /** Puntaspilli a pomodoro, con qualche spillo piantato sui fianchi. */
+  pincushion(center: THREE.Vector3, r: number): void {
+    const dome = this.props.get('puntaspilli');
+    dome.scale.setScalar(r);
+    dome.position.copy(center);
+    this.add(dome);
+    this.world.createCollider(this.R.ColliderDesc.ball(r).setTranslation(center.x, center.y, center.z));
+
+    const heads = ['#2f6f8f', '#e0a82e', '#5d8f4e', '#8a4f9e', '#fffaf0'];
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + 0.3;
+      // Spilli sui fianchi, lontani dal sentiero centrale.
+      const dir = new THREE.Vector3(Math.cos(a) * 0.75, 0.55, Math.sin(a) * 0.45).normalize();
+      if (Math.abs(dir.x) < 0.35) continue;
+      const pin = this.pin(heads[i % heads.length]!, 3.4);
+      pin.position.copy(center).addScaledVector(dir, r - 0.6);
+      pin.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      this.add(pin);
+    }
+  }
+
+  /** Spillo con la punta all'origine e la testa in alto, lungo `length`. */
+  private pin(headColor: string, length: number): THREE.Object3D {
+    const pin = this.props.get('spillo');
+    pin.scale.setScalar(length);
+    restyle(pin, 'testa', (m) => m.color.set(headColor));
+    return pin;
+  }
+
+  /** Spillo appeso a un nastro, testa in giù: il punto a cui Spool aggancia il filo. */
+  anchor(pos: THREE.Vector3, style: 'spillo' | 'molletta' = 'spillo'): void {
+    const g = new THREE.Group();
+    let head: THREE.MeshStandardMaterial;
+    if (style === 'spillo') {
+      const length = 6.4;
+      const pin = this.props.get('spillo');
+      pin.scale.setScalar(length);
+      pin.rotation.x = Math.PI;
+      // Nel modello la testa sta a 0.94 della lunghezza: la portiamo sul punto d'aggancio.
+      pin.position.y = 0.94 * length;
+      head = restyle(pin, 'testa', (m) => m.color.set('#c8372d'));
+      g.add(pin);
+    } else {
+      // Molletta appesa al filo del bucato: il fondo è il punto d'aggancio, le ganasce stringono il filo sopra.
+      const peg = this.props.get('molletta');
+      peg.scale.setScalar(1.4);
+      head = restyle(peg, 'legno', (m) => m.color.set('#ffd9a0'));
+      g.add(peg);
+    }
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.95, 0.06, 8, 40),
+      new THREE.MeshBasicMaterial({ color: '#fff4e3', transparent: true, opacity: 0 }),
+    );
+    g.add(ring);
+    g.position.copy(pos);
+    this.add(g);
+    this.level.anchors.push({ pos: pos.clone(), head, ring });
+  }
+
+  /** Nastro di raso teso in alto: tiene gli spilli d'aggancio. */
+  ribbon(from: THREE.Vector3, to: THREE.Vector3): void {
+    const length = from.distanceTo(to);
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(2.4, 0.08, length),
+      new THREE.MeshStandardMaterial({ color: '#e58fb0', roughness: 0.35 }),
+    );
+    mesh.position.copy(from).add(to).multiplyScalar(0.5);
+    mesh.lookAt(to);
+    this.add(mesh);
+  }
+
+  /** Grande ditale usato come piattaforma, sopra una colonna di rocchetti. */
+  thimblePlatform(x: number, z: number, topY: number, r: number): void {
+    const h = 2.6;
+    this.spool(x, z, topY - h, r * 1.05);
+    this.thimble(x, z, topY - h, topY, r);
+  }
+
+  /** Ditale-piattaforma appoggiato a quota `bottom`. */
+  thimble(x: number, z: number, bottom: number, topY: number, r: number): void {
+    const h = topY - bottom;
+    const mesh = this.props.get('ditale');
+    mesh.scale.set(r, h / 1.5, r);
+    mesh.position.set(x, bottom, z);
+    this.add(mesh);
+    this.world.createCollider(this.R.ColliderDesc.cylinder(h / 2, r).setTranslation(x, bottom + h / 2, z));
+  }
+
+  /** Pila di bottoni da `bottom` a `topY`: un gradino largo `r`. */
+  buttonStack(x: number, z: number, bottom: number, topY: number, r: number): void {
+    const h = topY - bottom;
+    const n = Math.max(1, Math.round(h / 0.4));
+    for (let i = 0; i < n; i++) {
+      const b = this.buttonMesh(r * (0.92 + ((i * 37) % 9) / 100), h / n, BUTTON_COLORS[(i + this.colorIndex) % BUTTON_COLORS.length]!);
+      b.position.set(x + Math.sin(i * 2.1) * 0.06, bottom + (i + 0.5) * (h / n), z + Math.cos(i * 1.7) * 0.06);
+      b.rotation.y = i * 0.7;
+      this.add(b);
+    }
+    this.colorIndex++;
+    this.world.createCollider(this.R.ColliderDesc.cylinder(h / 2, r).setTranslation(x, bottom + h / 2, z));
+  }
+
+  /** Collider a scatola senza grafica: per i pezzi della macchina, già disegnati dal modello. */
+  private solid(cx: number, cy: number, cz: number, hx: number, hy: number, hz: number): void {
+    this.world.createCollider(this.R.ColliderDesc.cuboid(hx, hy, hz).setTranslation(cx, cy, cz));
+  }
+
+  /** Pila di stoffe piegate da (minX, minZ) a (maxX, maxZ), alta `height` sopra `bottom`: un muro morbido. */
+  fabricPile(minX: number, maxX: number, minZ: number, maxZ: number, bottom: number, height: number): void {
+    const colors = ['#7fa58a', '#d9a05b', '#8a6fb0', '#e58fb0', '#5f86a8', '#e8743b'];
+    const layers = Math.max(2, Math.round(height / 0.8));
+    const lh = height / layers;
+    for (let i = 0; i < layers; i++) {
+      const color = colors[(i + this.colorIndex) % colors.length]!;
+      const mat = new THREE.MeshStandardMaterial({ map: fabricTexture(color).clone(), roughness: 1 });
+      mat.map!.repeat.set((maxX - minX) / 3, 1);
+      mat.map!.needsUpdate = true;
+      const inset = (i % 2) * 0.15;
+      const layer = new THREE.Mesh(
+        new THREE.BoxGeometry(maxX - minX - inset * 2, lh * 0.96, maxZ - minZ - inset * 2),
+        mat,
+      );
+      layer.position.set((minX + maxX) / 2 + ((i * 13) % 5) * 0.05, bottom + (i + 0.5) * lh, (minZ + maxZ) / 2);
+      this.add(layer);
+    }
+    this.colorIndex += 2;
+    this.solid((minX + maxX) / 2, bottom + height / 2, (minZ + maxZ) / 2, (maxX - minX) / 2, height / 2, (maxZ - minZ) / 2);
+  }
+
+  /** Striscia di stoffa che scorre a `speed` metri al secondo lungo +x (negativo: verso -x). */
+  conveyor(minX: number, maxX: number, minZ: number, maxZ: number, topY: number, speed: number): void {
+    const tile = 3;
+    const texture = fabricTexture('#f2e6d0').clone();
+    texture.repeat.set((maxX - minX) / tile, (maxZ - minZ) / tile);
+    texture.needsUpdate = true;
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(maxX - minX, 0.08, maxZ - minZ),
+      new THREE.MeshStandardMaterial({ map: texture, roughness: 1 }),
+    );
+    mesh.position.set((minX + maxX) / 2, topY - 0.04, (minZ + maxZ) / 2);
+    this.add(mesh);
+    const collider = this.world.createCollider(
+      this.R.ColliderDesc.cuboid((maxX - minX) / 2, 0.04, (maxZ - minZ) / 2).setTranslation(
+        mesh.position.x,
+        mesh.position.y,
+        mesh.position.z,
+      ),
+    );
+    // Cuciture tratteggiate: fanno vedere che la stoffa scorre.
+    this.level.conveyors.push({ collider, velocity: new THREE.Vector3(speed, 0, 0), texture, tile });
+  }
+
+  /** L'ago della macchina: scende e risale `rate` volte al secondo, tra le quote `low` e `high` della punta. */
+  needle(x: number, z: number, low: number, high: number, rate: number, phase = 0): void {
+    const mesh = this.props.get('ago');
+    mesh.position.set(x, high, z);
+    this.add(mesh);
+    this.level.needles.push({ x, z, low, high, rate, phase, height: 16, tip: high, mesh });
+  }
+
+  /** Spillo piantato con la punta in su: fermo, ma punge. */
+  uprightPin(x: number, bottom: number, z: number, length = 2.6): void {
+    const mesh = this.props.get('spillo');
+    mesh.scale.setScalar(length);
+    mesh.rotation.x = Math.PI;
+    mesh.position.set(x, bottom + length, z);
+    restyle(mesh, 'testa', (m) => m.color.set('#2f6f8f'));
+    this.add(mesh);
+    // La testa è in basso, piantata; la punta in alto è a `bottom + length`.
+    this.level.needles.push({ x, z, low: bottom, high: bottom, rate: 0, phase: 0, height: length * 0.9, tip: bottom, mesh: new THREE.Group() });
+  }
+
+  /** Forbici aperte a X: due lame su cui camminare, con le impugnature sotto il piano di gioco. */
+  scissors(center: THREE.Vector3, length: number, angle: number): void {
+    const thick = 0.16;
+    for (const sign of [-1, 1]) {
+      const blade = this.props.get('lama');
+      blade.scale.set(sign, 1, length / 16);
+      blade.position.set(center.x, center.y - thick / 2 - (sign > 0 ? 0 : 0.01), center.z);
+      blade.rotation.y = sign * angle;
+      this.add(blade);
+      const q = blade.quaternion;
+      this.world.createCollider(
+        this.R.ColliderDesc.cuboid(0.7, thick / 2, length / 2)
+          .setTranslation(blade.position.x, blade.position.y, blade.position.z)
+          .setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }),
+      );
+      const handle = this.props.get('impugnatura');
+      const end = new THREE.Vector3(Math.sin(sign * angle), 0, Math.cos(sign * angle)).multiplyScalar(length / 2 + 1.6);
+      handle.position.copy(center).add(end).setY(center.y - 1.6);
+      handle.rotation.y = sign * angle;
+      this.add(handle);
+    }
+    const screw = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.35, 0.35, 0.3, 20),
+      new THREE.MeshStandardMaterial({ color: '#9aa0a8', metalness: 1, roughness: 0.3 }),
+    );
+    screw.position.copy(center).setY(center.y - 0.1);
+    this.add(screw);
+  }
+
+  /** Gomitolo di lana con la cima a `topY`: una sfera, ci si sta in piedi solo vicino alla cima. */
+  yarnBall(x: number, z: number, topY: number, r: number): void {
+    const color = this.nextThread();
+    const mesh = this.props.get('gomitolo');
+    mesh.scale.setScalar(r);
+    restyle(mesh, 'filo', (m) => {
+      m.color.set('#ffffff');
+      m.map = threadTexture(color).clone();
+      m.map.repeat.set(2, Math.round(r * 3));
+      m.map.needsUpdate = true;
+    });
+    const cy = topY - r;
+    mesh.position.set(x, cy, z);
+    mesh.rotation.set(x * 0.7, z * 0.3, 0.4);
+    this.add(mesh);
+    this.world.createCollider(this.R.ColliderDesc.ball(r).setTranslation(x, cy, z));
+  }
+
+  /** Cesto di vimini aperto, con il bordo a `rimY`. Solo grafica: i gomitoli dentro poggiano sul fondo. */
+  basket(x: number, z: number, r: number, rimY: number): void {
+    const h = rimY - TABLE_Y;
+    const tex = wickerTexture().clone();
+    tex.repeat.set(Math.round(r * 2), Math.round(h / 1.5));
+    tex.needsUpdate = true;
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, side: THREE.DoubleSide });
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.9, h, 48, 1, true), mat);
+    wall.position.set(x, TABLE_Y + h / 2, z);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.3, 10, 64), new THREE.MeshStandardMaterial({ color: '#a8743d', roughness: 0.8 }));
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(x, rimY, z);
+    const floorTex = wickerTexture().clone();
+    floorTex.repeat.set(r, r);
+    floorTex.needsUpdate = true;
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(r * 0.9, 48), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.9 }));
+    floor.rotation.x = -Math.PI / 2;
+    // Il fondo sta sopra gli spilli sparsi sul tavolo, che altrimenti spunterebbero dentro il cesto.
+    floor.position.set(x, TABLE_Y + 0.5, z);
+    this.add(wall);
+    this.add(rim);
+    this.add(floor);
+  }
+
+  /** Spugna sul tavolo con la cima a `topY`: rilancia a `speed` metri al secondo chi ci atterra. */
+  sponge(x: number, z: number, topY: number, half: number, speed: number): void {
+    const h = topY - TABLE_Y;
+    const scrub = 0.5;
+    const tex = spongeTexture().clone();
+    tex.repeat.set(half / 1.5, h / 3);
+    tex.needsUpdate = true;
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(half * 2, h - scrub, half * 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
+    body.position.y = (h - scrub) / 2;
+    const top = new THREE.Mesh(
+      new THREE.BoxGeometry(half * 2, scrub, half * 2),
+      new THREE.MeshStandardMaterial({ map: fabricTexture('#4f8a3c'), roughness: 1 }),
+    );
+    top.position.y = h - scrub / 2;
+    g.add(body, top);
+    g.position.set(x, TABLE_Y, z);
+    this.add(g);
+    const collider = this.world.createCollider(this.R.ColliderDesc.cuboid(half, h / 2, half).setTranslation(x, TABLE_Y + h / 2, z));
+    this.level.bouncers.push({ collider, speed, mesh: g, squash: 0 });
+  }
+
+  /** Asse da stiro lungo z, da `fromZ` a `toZ` (punta arrotondata), larga `halfX * 2`, con il piano a `topY`. */
+  ironingBoard(x: number, fromZ: number, toZ: number, halfX: number, topY: number): void {
+    const thick = 0.3;
+    const len = Math.abs(toZ - fromZ);
+    const midZ = (fromZ + toZ) / 2;
+    const tex = fabricTexture('#9cc7d9').clone();
+    tex.repeat.set(halfX / 1.5, len / 3);
+    tex.needsUpdate = true;
+    const cover = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 });
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(halfX * 2, thick, len), cover);
+    plank.position.set(x, topY - thick / 2, midZ);
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(halfX, halfX, thick, 40, 1, false, Math.PI / 2, Math.PI), cover);
+    tip.position.set(x, topY - thick / 2, toZ);
+    if (toZ > fromZ) tip.rotation.y = Math.PI;
+    this.add(plank);
+    this.add(tip);
+    this.world.createCollider(this.R.ColliderDesc.cuboid(halfX, thick / 2, len / 2).setTranslation(x, topY - thick / 2, midZ));
+    this.world.createCollider(this.R.ColliderDesc.cylinder(thick / 2, halfX).setTranslation(x, topY - thick / 2, toZ));
+    // Gambe a X sotto l'asse, di tubo metallico.
+    const metal = new THREE.MeshStandardMaterial({ color: '#9aa0a8', metalness: 0.9, roughness: 0.35 });
+    const legH = topY - thick - TABLE_Y;
+    const legLen = Math.hypot(legH, len * 0.6);
+    for (const side of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, legLen, 10), metal);
+      leg.position.set(x, TABLE_Y + legH / 2, midZ);
+      leg.rotation.x = side * Math.atan2(len * 0.6, legH);
+      this.add(leg);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(halfX * 2.2, 0.3, 0.5), metal);
+      foot.position.set(x, TABLE_Y + 0.15, midZ + side * len * 0.3);
+      this.add(foot);
+    }
+  }
+
+  /**
+   * Ferro da stiro caldo che scorre lungo `axis` attorno a `base` (centro della piastra, in basso),
+   * con la punta verso +z. Ci si sale sopra; toccarlo da sotto il bordo della scocca scotta.
+   */
+  iron(base: THREE.Vector3, axis: THREE.Vector3, speed: number, phase: number): void {
+    const halfX = 2.3;
+    const halfZ = 3;
+    const deck = 1.75;
+    const mesh = this.props.get('ferro');
+    mesh.rotation.y = -Math.PI / 2; // la punta del modello (+X di Blender) guarda verso +z
+    const holder = new THREE.Group();
+    holder.add(mesh);
+    holder.position.copy(base);
+    this.add(holder);
+    const part = (hx: number, hy: number, hz: number, offset: THREE.Vector3) => {
+      const at = base.clone().add(offset);
+      return { collider: this.world.createCollider(this.R.ColliderDesc.cuboid(hx, hy, hz).setTranslation(at.x, at.y, at.z)), offset };
+    };
+    const shell = part(halfX, deck / 2, halfZ, new THREE.Vector3(0, deck / 2, 0));
+    // Il manico, sulla metà dietro: un ostacolo sopra la scocca.
+    const handle = part(0.45, 0.8, 1.25, new THREE.Vector3(0, deck + 0.8, -1.5));
+    const mover: Mover = {
+      collider: shell.collider,
+      parts: [shell, handle],
+      mesh: holder,
+      base: base.clone(),
+      axis,
+      wave: swing(speed, phase),
+      pos: base.clone(),
+      delta: new THREE.Vector3(),
+    };
+    this.level.movers.push(mover);
+    this.level.irons.push({ mover, halfX, halfZ, deck });
+  }
+
+  /** Caldaia del vapore con la cima a `topY` e la colonna di vapore che sale fino a `steamTop`. */
+  steamer(x: number, z: number, topY: number, steamTop: number, r = 3): void {
+    const h = topY - TABLE_Y;
+    const steel = new THREE.MeshStandardMaterial({ color: '#c9ced4', metalness: 0.9, roughness: 0.25 });
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.05, h, 40), steel);
+    tank.position.set(x, TABLE_Y + h / 2, z);
+    const cap = new THREE.Mesh(new THREE.TorusGeometry(r * 0.55, 0.18, 10, 40), new THREE.MeshStandardMaterial({ color: '#c8372d', roughness: 0.5 }));
+    cap.rotation.x = Math.PI / 2;
+    cap.position.set(x, topY + 0.1, z);
+    const grate = new THREE.Mesh(new THREE.CircleGeometry(r * 0.5, 32), new THREE.MeshStandardMaterial({ color: '#3a3f45', metalness: 0.6, roughness: 0.5 }));
+    grate.rotation.x = -Math.PI / 2;
+    grate.position.set(x, topY + 0.02, z);
+    this.add(tank);
+    this.add(cap);
+    this.add(grate);
+    this.world.createCollider(this.R.ColliderDesc.cylinder(h / 2, r).setTranslation(x, TABLE_Y + h / 2, z));
+
+    const puffs: THREE.Sprite[] = [];
+    for (let i = 0; i < 36; i++) {
+      const puff = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTexture(), transparent: true, depthWrite: false, opacity: 0 }));
+      this.scene.add(puff);
+      puffs.push(puff);
+    }
+    this.level.steams.push({ x, z, bottom: topY, top: steamTop, radius: 2.6, puffs });
+  }
+
+  /**
+   * Filo del bucato che passa per `points` (si incurva tra un punto e l'altro), retto da due pali
+   * accanto alle estremità, a `poleX` di distanza sul lato.
+   */
+  clothesline(points: THREE.Vector3[], poleOffsetX: number): void {
+    const curve = new THREE.CatmullRomCurve3(points);
+    const line = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 120, 0.07, 6, false),
+      new THREE.MeshStandardMaterial({ color: '#f3ead8', roughness: 0.9 }),
+    );
+    this.add(line);
+    const wood = new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.7 });
+    for (const end of [points[0]!, points[points.length - 1]!]) {
+      const h = end.y + 0.6 - TABLE_Y;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, h, 16), wood);
+      pole.position.set(end.x + poleOffsetX, TABLE_Y + h / 2, end.z);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(poleOffsetX) + 0.6, 0.4, 0.5), wood);
+      bar.position.set(end.x + poleOffsetX / 2, end.y + 0.4, end.z);
+      this.add(pole);
+      this.add(bar);
+    }
+  }
+
+  /** Panno steso appeso al filo in `top`: solo grafica. */
+  hangingCloth(top: THREE.Vector3, w: number, h: number, color: string): void {
+    const mat = new THREE.MeshStandardMaterial({ map: fabricTexture(color).clone(), roughness: 1, side: THREE.DoubleSide });
+    mat.map!.repeat.set(w / 2, h / 2);
+    mat.map!.needsUpdate = true;
+    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 6, 6), mat);
+    const pos = cloth.geometry.attributes.position!;
+    for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 1.3) * 0.15);
+    cloth.geometry.computeVertexNormals();
+    cloth.position.set(top.x, top.y - h / 2, top.z);
+    cloth.rotation.y = Math.PI / 2;
+    this.add(cloth);
+    for (const dz of [-w / 2 + 0.3, w / 2 - 0.3]) {
+      const peg = this.props.get('molletta');
+      peg.position.set(top.x, top.y - 0.6, top.z + dz);
+      this.add(peg);
+    }
+  }
+
+  collectible(x: number, y: number, z: number): void {
+    const color = BUTTON_COLORS[this.level.collectibles.length % BUTTON_COLORS.length]!;
+    const mesh = this.buttonMesh(0.38, 0.12, color);
+    mesh.rotation.x = Math.PI / 2;
+    const holder = new THREE.Group();
+    holder.add(mesh);
+    holder.position.set(x, y, z);
+    this.add(holder);
+    this.level.collectibles.push({ mesh: holder, pos: holder.position.clone(), taken: false });
+  }
+
+  checkpoint(x: number, y: number, z: number): void {
+    const thimble = this.props.get('ditale');
+    thimble.scale.set(0.4, 0.7 / 1.5, 0.4);
+    thimble.position.set(x, y, z);
+    const metal = restyle(thimble, 'ditale', () => {});
+    this.add(thimble);
+    this.level.checkpoints.push({ pos: new THREE.Vector3(x, y + 1.2, z), metal, active: false });
+  }
+
+  goal(x: number, y: number, z: number): void {
+    const g = new THREE.Group();
+    const thimble = this.props.get('ditale');
+    thimble.scale.set(0.75, 1.3 / 1.5, 0.75);
+    thimble.position.y = -0.65;
+    restyle(thimble, 'ditale', (m) => {
+      m.color.set('#ffd166');
+      m.metalness = 1;
+      m.roughness = 0.25;
+      m.emissive.set('#7a4f00');
+      m.emissiveIntensity = 0.6;
+    });
+    g.add(thimble);
+    const light = new THREE.PointLight('#ffcf6b', 30, 12, 2);
+    light.position.y = 1.5;
+    g.add(light);
+    g.position.set(x, y + 0.9, z);
+    this.add(g);
+    this.level.goal = { pos: g.position.clone(), mesh: g };
+  }
+
+  /**
+   * Tavolo, spilli sparsi, stoffe e finestra. `area` è la zona del tavolo (x e z minimi e massimi) dove
+   * spargere spilli e decorazioni; i rocchetti decorativi stanno ai lati, a `decorAt` di distanza dal centro.
+   * La finestra sta in fondo alla strada, verso cui guarda la camera con yaw `windowYaw` (0 = verso −z):
+   * il sole entra da lì e la scena si vede in controluce.
+   */
+  backdrop(
+    area: { minX: number; maxX: number; minZ: number; maxZ: number },
+    decorSpools: Array<[number, number]> = [],
+    windowYaw = 0,
+  ): void {
+    const cx = (area.minX + area.maxX) / 2;
+    const cz = (area.minZ + area.maxZ) / 2;
+    const w = area.maxX - area.minX;
+    const d = area.maxZ - area.minZ;
+    const tableTex = woodTexture().clone();
+    tableTex.repeat.set(20, 20);
+    tableTex.needsUpdate = true;
+    const table = new THREE.Mesh(
+      new THREE.PlaneGeometry(500, 500),
+      new THREE.MeshStandardMaterial({ map: tableTex, roughness: 0.8 }),
+    );
+    table.rotation.x = -Math.PI / 2;
+    table.position.set(cx, TABLE_Y, cz);
+    table.receiveShadow = true;
+    this.scene.add(table);
+
+    // Stoffe stese sul tavolo, in quattro punti della zona. Ognuna a una quota sua: due stoffe che si
+    // sovrappongono alla stessa quota si contendono i pixel e sfarfallano (z-fighting) quando la camera si muove.
+    const cloths: Array<[number, number, string]> = [
+      [0.25, 0.2, '#7fa58a'],
+      [0.75, 0.4, '#8a6fb0'],
+      [0.3, 0.7, '#d9a05b'],
+      [0.7, 0.9, '#5f86a8'],
+    ];
+    for (const [i, [fx, fz, color]] of cloths.entries()) {
+      const cw = 14 + fx * 8;
+      const cd = 22 + fz * 8;
+      const mat = new THREE.MeshStandardMaterial({ map: fabricTexture(color).clone(), roughness: 1 });
+      mat.map!.repeat.set(cw / 3, cd / 3);
+      mat.map!.needsUpdate = true;
+      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(cw, cd), mat);
+      cloth.rotation.x = -Math.PI / 2;
+      cloth.rotation.z = (fx - 0.5) * 0.5;
+      cloth.position.set(area.minX + fx * w, TABLE_Y + 0.03 * (i + 1), area.minZ + fz * d);
+      cloth.receiveShadow = true;
+      this.scene.add(cloth);
+    }
+
+    // Spilli caduti sul tavolo: il pavimento che punge.
+    const count = Math.round(Math.min(900, (w * d) / 8.5));
+    const pinGeo = new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6);
+    pinGeo.rotateZ(Math.PI / 2);
+    const pins = new THREE.InstancedMesh(
+      pinGeo,
+      new THREE.MeshStandardMaterial({ color: '#d8dde3', metalness: 0.9, roughness: 0.3 }),
+      count,
+    );
+    const heads = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.22, 10, 8),
+      new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3 }),
+      count,
+    );
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const p = new THREE.Vector3();
+    const s = new THREE.Vector3(1, 1, 1);
+    const color = new THREE.Color();
+    const headColors = ['#c8372d', '#2f6f8f', '#e0a82e', '#5d8f4e', '#fffaf0'];
+    for (let i = 0; i < count; i++) {
+      const yaw = Math.random() * Math.PI * 2;
+      q.setFromEuler(new THREE.Euler(0, yaw, 0));
+      p.set(area.minX + Math.random() * w, TABLE_Y + 0.08, area.minZ + Math.random() * d);
+      pins.setMatrixAt(i, m.compose(p, q, s));
+      p.x += Math.cos(yaw) * 1.2;
+      p.z -= Math.sin(yaw) * 1.2;
+      p.y += 0.12;
+      heads.setMatrixAt(i, m.compose(p, q, s));
+      heads.setColorAt(i, color.set(headColors[i % headColors.length]!));
+    }
+    pins.castShadow = heads.castShadow = true;
+    this.scene.add(pins, heads);
+
+    // Bottoni sparsi, solo decorazione.
+    for (let i = 0; i < 40; i++) {
+      const b = this.buttonMesh(0.4 + Math.random() * 0.8, 0.2, BUTTON_COLORS[i % BUTTON_COLORS.length]!);
+      b.position.set(area.minX - 10 + Math.random() * (w + 20), TABLE_Y + 0.1, area.minZ - 10 + Math.random() * (d + 20));
+      this.scene.add(b);
+    }
+    for (const [x, z] of decorSpools) {
+      const r = 1.5 + Math.random() * 1.5;
+      this.add(this.spoolMesh(x, TABLE_Y, z, r, r * 2.5, this.nextThread()));
+    }
+
+    // Finestra sovraesposta su una parete in penombra, con un alone di luce attorno.
+    const forward = new THREE.Vector3(-Math.sin(windowYaw), 0, -Math.cos(windowYaw));
+    const reach = Math.abs(forward.x) * w / 2 + Math.abs(forward.z) * d / 2 + 130;
+    const at = new THREE.Vector3(cx, 0, cz).addScaledVector(forward, reach);
+    const backWall = new THREE.Group();
+    backWall.position.set(at.x, 0, at.z);
+    backWall.rotation.y = windowYaw;
+    const wall = new THREE.Mesh(
+      new THREE.PlaneGeometry(900, 400),
+      new THREE.MeshBasicMaterial({ color: '#6b3f26', fog: false }),
+    );
+    wall.position.set(0, 120, -1);
+    const windowMat = new THREE.MeshBasicMaterial({ map: windowTexture(), fog: false });
+    windowMat.color.setScalar(1.7); // oltre il bianco: il tone mapping la brucia come una foto controluce
+    const windowMesh = new THREE.Mesh(new THREE.PlaneGeometry(240, 135), windowMat);
+    windowMesh.position.y = 40;
+    const glow = new THREE.Mesh(
+      new THREE.PlaneGeometry(620, 360),
+      new THREE.MeshBasicMaterial({
+        map: glowTexture(),
+        color: '#ffb36b',
+        fog: false,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    glow.position.set(0, 40, 2);
+    backWall.add(wall, windowMesh, glow);
+    this.scene.add(backWall);
+
+    // Il sole sta dietro la finestra, basso e un po' di lato: ombre lunghe verso la camera.
+    this.level.sunDir
+      .copy(forward)
+      .applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.35)
+      .setY(0.42)
+      .normalize();
+  }
+
+  /**
+   * La macchina da cucire, con la base appoggiata sul tavolo in `at`.
+   * Con `solid` i suoi pezzi diventano terreno (livello 2); con `movingNeedle` l'ago è un pericolo che cuce.
+   */
+  sewingMachine(at: THREE.Vector3, rotationY: number, solid: boolean): THREE.Object3D {
+    const machine = this.props.get('macchina');
+    machine.position.copy(at);
+    machine.rotation.y = rotationY;
+    if (!solid) {
+      const needle = this.props.get('ago');
+      needle.position.set(-32, 18, 0);
+      const foot = this.props.get('piedino');
+      foot.position.set(-32, 12.7, 0.5);
+      machine.add(needle, foot);
+    }
+    this.add(machine);
+    if (solid) {
+      // Misure da blender/build_props.py (Blender x, y, z → gioco x, z, -y), con la base a quota `at.y`.
+      const y0 = at.y;
+      this.solid(at.x, y0 + 3, at.z, 40, 3, 17); // basamento di legno
+      this.solid(at.x, y0 + 8.5, at.z, 35, 2.5, 12); // piano di lavoro
+      this.solid(at.x + 24, y0 + 31, at.z, 7, 20, 8); // colonna
+      this.solid(at.x - 2, y0 + 50, at.z, 28, 6.5, 7); // braccio
+      this.solid(at.x - 30, y0 + 42, at.z, 6, 11, 7); // testa
+      const spoolBottom = y0 + 56.5;
+      const spoolTop = y0 + 64.2;
+      this.world.createCollider(
+        this.R.ColliderDesc.cylinder((spoolTop - spoolBottom) / 2, 3).setTranslation(at.x + 14, (spoolBottom + spoolTop) / 2, at.z),
+      );
+    }
+    return machine;
+  }
+}
+
+/** Quota della punta di un ago al tempo `t`: colpo rapido in giù e risalita, poi fermo in alto. */
+export function needleTip(n: Needle, t: number): number {
+  if (n.rate === 0) return n.low;
+  const p = (((t * n.rate + n.phase) % 1) + 1) % 1;
+  const stroke = 0.3;
+  return p < stroke ? n.high - (n.high - n.low) * Math.sin((Math.PI * p) / stroke) : n.high;
+}
+
+/** Andirivieni continuo per `movingButton`: un seno con velocità angolare `speed` e fase `phase`. */
+export const swing =
+  (speed: number, phase = 0) =>
+  (t: number): number =>
+    Math.sin(t * speed + phase);
+
+/** Fa avanzare tutto ciò che si muove nel livello al tempo `t` (passo `dt`). */
+export function updateLevel(level: Level, t: number, dt: number): void {
+  for (const m of level.movers) {
+    const next = m.base.clone().addScaledVector(m.axis, m.wave(t));
+    m.delta.subVectors(next, m.pos);
+    m.pos.copy(next);
+    for (const part of m.parts) {
+      const at = next.clone().add(part.offset);
+      part.collider.setTranslation({ x: at.x, y: at.y, z: at.z });
+    }
+    m.mesh.position.copy(next);
+  }
+  for (const r of level.rotators) {
+    const angle = r.phase + r.speed * t;
+    r.delta = angle - r.angle;
+    r.angle = angle;
+    const half = r.angle / 2;
+    r.collider.setRotation({ x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) });
+    r.mesh.rotation.y = r.angle;
+  }
+  for (const c of level.conveyors) {
+    c.texture.offset.x -= (c.velocity.x * dt) / c.tile;
+  }
+  for (const n of level.needles) {
+    n.tip = needleTip(n, t);
+    if (n.rate !== 0) n.mesh.position.y = n.tip;
+  }
+  for (const b of level.bouncers) {
+    b.squash = Math.max(0, b.squash - dt * 4);
+    b.mesh.scale.y = 1 - 0.12 * Math.sin(b.squash * Math.PI);
+  }
+  for (const s of level.steams) {
+    const span = s.top - s.bottom + 3;
+    s.puffs.forEach((puff, i) => {
+      const f = (t * 0.32 + i / s.puffs.length) % 1;
+      const a = i * 2.4 + t * 0.6;
+      puff.position.set(s.x + Math.cos(a) * s.radius * 0.45 * f, s.bottom + f * span, s.z + Math.sin(a) * s.radius * 0.45 * f);
+      puff.scale.setScalar(1.4 + f * 3.2);
+      puff.material.opacity = 0.5 * Math.sin(Math.PI * f);
+    });
+  }
+}
+
+/** Spostamento che il terreno sotto i piedi (`ground`) impone a chi sta in `pos` durante `dt`. */
+export function groundCarry(level: Level, ground: RAPIER.Collider, pos: THREE.Vector3, dt: number): THREE.Vector3 {
+  const handle = ground.handle;
+  // Una piattaforma può avere più collider (il ferro: scocca e manico): tutti trasportano.
+  const mover = level.movers.find((m) => m.parts.some((p) => p.collider.handle === handle));
+  if (mover) return mover.delta.clone();
+  const rotator = level.rotators.find((r) => r.collider.handle === handle);
+  if (rotator) {
+    const offset = pos.clone().sub(rotator.pivot);
+    const turned = offset.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), rotator.delta);
+    return turned.sub(offset);
+  }
+  const conveyor = level.conveyors.find((c) => c.collider.handle === handle);
+  if (conveyor) return conveyor.velocity.clone().multiplyScalar(dt);
+  return new THREE.Vector3();
+}
+
+/** Vero se Spool (centro `pos`, piedi a `foot` sotto il centro) tocca un ago o uno spillo. */
+export function touchesNeedle(level: Level, pos: THREE.Vector3, foot: number, radius: number): boolean {
+  return level.needles.some(
+    (n) =>
+      Math.hypot(pos.x - n.x, pos.z - n.z) < radius &&
+      pos.y + foot > n.tip &&
+      pos.y - foot < n.tip + n.height,
+  );
+}
+
+/** Vero se `ground` è il collider di una piattaforma che si muove (bottone, metro girevole, ferro). */
+export function isMovingGround(level: Level, ground: RAPIER.Collider): boolean {
+  return (
+    level.movers.some((m) => m.parts.some((p) => p.collider.handle === ground.handle)) ||
+    level.rotators.some((r) => r.collider.handle === ground.handle)
+  );
+}
+
+/** Vero se Spool tocca un ferro caldo da sotto il bordo della scocca (chi ci sta sopra non si scotta). */
+export function touchesIron(level: Level, pos: THREE.Vector3, foot: number, radius: number): boolean {
+  return level.irons.some((iron) => {
+    const p = iron.mover.pos;
+    return (
+      Math.abs(pos.x - p.x) < iron.halfX + radius &&
+      Math.abs(pos.z - p.z) < iron.halfZ + radius &&
+      pos.y - foot < p.y + iron.deck - 0.3 &&
+      pos.y + foot > p.y
+    );
+  });
+}
+
+/** La colonna di vapore in cui si trova `pos`, se c'è (fino a qualche metro sopra la cima, per galleggiare). */
+export function steamAt(level: Level, pos: THREE.Vector3): Steam | null {
+  return (
+    level.steams.find(
+      (s) => Math.hypot(pos.x - s.x, pos.z - s.z) < s.radius && pos.y > s.bottom - 1 && pos.y < s.top + 6,
+    ) ?? null
+  );
+}

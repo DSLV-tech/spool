@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Spool</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%224%22 y=%223%22 width=%2224%22 height=%225%22 rx=%222%22 fill=%22%23b07a48%22/%3E%3Crect x=%227%22 y=%228%22 width=%2218%22 height=%2216%22 fill=%22%23c8372d%22/%3E%3Crect x=%224%22 y=%2224%22 width=%2224%22 height=%225%22 rx=%222%22 fill=%22%23b07a48%22/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="scena" aria-label="Il gioco"></canvas>
+
+    <div id="hud" hidden>
+      <div class="hud-bottoni" aria-live="polite"><span class="icona-bottone" aria-hidden="true"></span><span id="conta-bottoni">0 / 0</span></div>
+      <div class="hud-tempo" id="tempo">0:00</div>
+      <div class="hud-suggerimento" id="suggerimento" hidden>E · lancia il filo</div>
+      <div class="hud-avviso" id="avviso" aria-live="polite"></div>
+    </div>
+
+    <section class="schermata" id="titolo">
+      <h1>Spool</h1>
+      <p class="sottotitolo">Un rocchetto di filo nella sartoria gigante. Raggiungi il ditale d'oro.</p>
+      <div id="livelli" class="livelli" aria-label="Livelli"><button class="bottone" disabled>Caricamento…</button></div>
+      <dl class="comandi">
+        <dt>WASD / frecce</dt><dd>muoviti</dd>
+        <dt>Mouse</dt><dd>gira la camera</dd>
+        <dt>Spazio</dt><dd>salta</dd>
+        <dt>Maiusc</dt><dd>corri</dd>
+        <dt>E / clic</dt><dd>lancia o stacca il filo dagli spilli</dd>
+        <dt>R</dt><dd>torna all'ultimo ditale</dd>
+        <dt>Gamepad</dt><dd>A salta · X filo · RT corri</dd>
+      </dl>
+      <button class="bottone secondario piccolo" data-sfocatura aria-pressed="true">Sfondo sfocato: sì</button>
+    </section>
+
+    <section class="schermata" id="pausa" hidden>
+      <h2>Pausa</h2>
+      <button id="riprendi" class="bottone">Riprendi</button>
+      <button class="bottone secondario" data-menu>Livelli</button>
+      <button class="bottone secondario piccolo" data-sfocatura aria-pressed="true">Sfondo sfocato: sì</button>
+    </section>
+
+    <section class="schermata" id="vittoria" hidden>
+      <h2>Ditale d'oro!</h2>
+      <p id="riepilogo"></p>
+      <p class="record" id="record-fine"></p>
+      <div class="azioni">
+        <button id="successivo" class="bottone">Livello successivo</button>
+        <button id="ancora" class="bottone secondario">Gioca ancora</button>
+        <button class="bottone secondario" data-menu>Livelli</button>
+      </div>
+    </section>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

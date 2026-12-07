@@ -1,0 +1,92 @@
+# Da fare
+
+Spunta le voci (`[x]`) man mano. Dopo ogni modifica: `npm test`, `npm run test:e2e`, `npm run build`.
+
+## Illuminazione come nel concept (`docs/concept-v1.png`)
+
+Obiettivo: controluce caldo di fine pomeriggio. Il sole entra dalla finestra *dietro* la scena: bordi dorati
+sugli oggetti, finestra e riflessi che brillano, ombre lunghe marrone caldo e contrastate, sfondo sfocato,
+pulviscolo nella luce, tutto virato all'arancio. Oggi la luce è laterale e l'ambiente forte: tutto beige
+uniforme e slavato. La macchina da cucire resta senza marchi, anche se il concept ne mostra uno.
+
+### Fase 1 — luci e colore (nessuna libreria nuova)
+
+- [x] Sole basso, arancio, in controluce, con ombre lunghe: la direzione nasce dalla finestra
+      (`level.sunDir`, impostata da `backdrop`); nel livello 2 la finestra è verso +x, dove va la strada
+- [x] Luce ambiente molto più debole e calda (emisfero 0,9 marrone/arancio, `environmentIntensity` 0,12)
+- [x] Nebbia e sfondo da pomeriggio (`#d9955c`, da 45 a 240)
+- [x] Finestra a sei vetri sovraesposta su una parete in penombra, con alone additivo (`windowTexture`, `glowTexture`)
+- [x] Tone mapping: resta ACES (AgX non provato), esposizione 1,0, sole a 5
+- [x] Pulviscolo che fluttua attorno a Spool (`src/dust.ts`, 260 punti additivi)
+- [x] Confronto prima/dopo accanto al concept: `docs/luce-fase1.png`. 60 fps invariati in Chrome headless.
+      Resta lontano dal concept: niente sfocatura dello sfondo, il bordo tavolo/parete è netto, colori
+      ancora piatti nelle zone in ombra → è la fase 2.
+
+### Fase 2 — post-processing
+
+Tutto in `src/postfx.ts`: la scena si disegna in un target HDR con depth texture; una passata fa insieme
+sfocatura, grading e vignettatura, poi bloom, OutputPass (tone mapping + sRGB) e FXAA.
+Confronto con il concept e con la fase 1: `docs/luce-fase2.png`.
+
+- [x] Bloom (`UnrealBloomPass`, soglia sopra il bianco): finestra, ditale d'oro, riflessi dei metalli
+- [x] Vignettatura calda e color grading (luci dorate, ombre leggermente più fredde)
+- [x] Profondità di campo **disattivabile**: pulsante "Sfondo sfocato" nel titolo e in pausa, salvato in
+      `rocchetto.impostazioni.v1` (`src/logic/settings.ts`). Sfoca solo oltre 40 unità da Spool:
+      le prossime piattaforme restano nitide
+- [x] e2e ripassato con il post-processing attivo: nessun errore in console
+
+Misure su Intel UHD 630 (Chrome, vsync spento, 1280×720, livello 1; i numeri scendono di giro in giro
+perché la macchina si scalda, quindi le configurazioni sono state alternate nello stesso browser):
+
+| | 1× | 2× (retina) |
+|---|---|---|
+| senza post-processing e senza antialias | 67–118 | 23–31 |
+| post-processing, sfocatura accesa | 51–80 | 16–21 |
+| post-processing, sfocatura spenta | 54–78 | 18–22 |
+
+- La sfocatura costa poco (entro il rumore). Il grosso del costo era l'MSAA 4× sul target half-float
+  (−40% da solo): sostituito da FXAA. Il bloom è quasi gratis.
+- [x] **Risoluzione dinamica** (`src/logic/resolution.ts`): parte da 1×, sale a scalini di 0,25 fino alla
+      densità dello schermo (max 2) finché regge i 60 fps, scende sotto i 50 (minimo 0,75). Uno scalino che
+      non regge resta bloccato con attesa che raddoppia (5, 10, 20, 40 s…). Misurato su UHD 630 a schermo 2×:
+      si assesta a 1,25× e 60 fps (a 2× fissi erano 16); ogni nuovo tentativo a 1,5× costa ~1 s a 44–48 fps.
+
+## Peso del download
+
+Prima: JS 5,0 MB (1,83 MB gzip), di cui l'86% era Rapier "compat" con il WASM dentro il JavaScript come testo.
+
+- [x] Rapier con il `.wasm` separato: `@dimforge/rapier3d` + `vite-plugin-wasm`. Rapier si carica con un
+      `import()` dentro `main()`, in parallelo ai modelli, così un WASM che non parte mostra ancora il
+      messaggio d'errore (provato bloccando il `.wasm`). Build di produzione provata con `vite preview`:
+      il `.wasm` arriva come `application/wasm` (compilazione in streaming) e il livello parte.
+
+- [x] `props.glb` compresso con meshopt (`blender/compress.mjs`, in coda a `npm run models`), decodificato
+      con `MeshoptDecoder` di three nel `GLTFLoader`. Lo script confronta ingombri e UV di ogni oggetto con
+      l'originale e non scrive nulla se cambiano; ingombri provati anche nel browser con `Props.get()`
+      (scarto massimo 0,0024 su 160 unità della macchina). `Props.get()` ora incarta il nodo in un gruppo:
+      il nodo tiene la scala di dequantizzazione, chi usa la copia muove il gruppo.
+      Le UV fuori da [0,1] (gran parte) restano in float: per questo 373 kB e non i ~300 stimati.
+
+| File (build) | Grezzo | gzip |
+|---|---|---|
+| `index-*.js` (gioco + three.js + decoder meshopt) | 745 kB | 190 kB |
+| `rapier-*.js` (raccordo JS) | 296 kB | 52 kB |
+| `rapier_wasm3d_bg-*.wasm` | 3,08 MB | 1,17 MB |
+| `props.glb` | 373 kB (prima 955) | 165 kB (prima 397) |
+| **Totale** | **4,49 MB** (prima 6,01) | **1,58 MB** (prima 2,23, −29%) |
+
+Rimisurato con `npm run build` il 7/12/2026.
+
+## Gioco
+
+- [ ] Provare a mano i tre livelli con tastiera e mouse (mai fatto) e tarare difficoltà e tempi
+- [x] Ascensore del livello 2: sosta 3 s in basso, sale in 4 s, sosta 2,5 s in cima, scende in 3,5 s
+      (`src/logic/lift.ts`). Ciclo da 18 a 13 s, attesa massima da 18 a 10 s, salita da 8 a 4,6 s; prima in
+      basso restava un istante. Bot: livello 2 da 74,2 a 57,8 s (arriva durante la sosta, attesa 0 s).
+      Salita e discesa non possono essere più brevi: l'accelerazione deve restare sotto la gravità (test).
+      Trovato e corretto un difetto vecchio: il raggio del terreno partiva dopo lo spostamento delle
+      piattaforme, e un bottone che scende a più di ~17 u/s non veniva trovato (Spool si staccava).
+- [x] Livello 3 allungato con "la staffetta dei ferri": dalla pila che prima aveva il ditale d'oro parte un
+      secondo asse con due ferri in fase opposta; si gira intorno al manico del primo e si salta sul secondo
+      quando sono a un passo. Bot: da 24,5 a 42,5 s, bottoni da 17 a 23. I bottoni sul primo ferro stanno
+      sulla corsia accanto al manico, per indicare da dove si passa.

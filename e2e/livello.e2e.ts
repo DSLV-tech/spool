@@ -1,0 +1,51 @@
+import { expect, test, type Page } from '@playwright/test';
+import type { BotReport } from '../src/dev/bot';
+
+type DevWindow = Window & { __spool?: { bot(level: number): BotReport } };
+
+/** Il bot gioca il livello e deve arrivare al ditale d'oro con tutti i bottoni, senza cadute. */
+async function playLevel(page: Page, level: number): Promise<void> {
+  const report = await page.evaluate((i) => (window as DevWindow).__spool!.bot(i), level);
+  const diary = report.log.join('\n');
+  expect(report.failedAt, diary).toBeNull();
+  expect(report.finished, diary).toBe(true);
+  expect(report.falls, diary).toBe(0);
+  expect(report.missing, diary).toEqual([]);
+  await expect(page.getByRole('heading', { name: "Ditale d'oro!" })).toBeVisible();
+}
+
+test('il bot finisce i tre livelli, e ognuno sblocca il successivo', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+
+  await page.goto('/');
+  // Il menu dei livelli compare solo quando fisica e modelli Blender sono caricati.
+  const first = page.getByRole('button', { name: /La sartoria/ });
+  const second = page.getByRole('button', { name: /La macchina da cucire/ });
+  const third = page.getByRole('button', { name: /L'asse da stiro/ });
+  await expect(first).toBeEnabled({ timeout: 30_000 });
+  // Partita nuova: il secondo e il terzo livello sono bloccati.
+  await expect(second).toBeDisabled();
+  await expect(third).toBeDisabled();
+  await page.waitForFunction(() => (window as DevWindow).__spool !== undefined);
+
+  await playLevel(page, 0);
+  await expect(page.getByRole('button', { name: 'Livello successivo' })).toBeVisible();
+
+  await playLevel(page, 1);
+  await expect(page.getByRole('button', { name: 'Livello successivo' })).toBeVisible();
+
+  await playLevel(page, 2);
+  // Era l'ultimo livello: niente "Livello successivo". Dal menu, tutti i livelli hanno un record.
+  await expect(page.getByRole('button', { name: 'Livello successivo' })).toBeHidden();
+  await page.locator('#vittoria').getByRole('button', { name: 'Livelli' }).click();
+  for (const level of [first, second, third]) {
+    await expect(level).toBeEnabled();
+    await expect(level).toContainText('Record');
+  }
+
+  expect(errors).toEqual([]);
+});

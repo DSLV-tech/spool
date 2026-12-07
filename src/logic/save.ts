@@ -1,0 +1,85 @@
+/**
+ * Salvataggio locale: per ogni livello miglior tempo e record di bottoni, più quanti livelli sono sbloccati.
+ * Un dato rovinato non blocca il gioco: si riparte da zero.
+ */
+export interface LevelRecord {
+  bestTime: number | null;
+  bestButtons: number;
+}
+
+export interface SaveData {
+  /** Record per indice di livello (0 = primo). */
+  levels: LevelRecord[];
+  /** Quanti livelli si possono giocare: il primo è sempre aperto. */
+  unlocked: number;
+}
+
+/** Le chiavi tengono il vecchio nome del gioco (Rocchetto): cambiarle farebbe perdere i salvataggi. */
+export const SAVE_KEY = 'rocchetto.salvataggio.v2';
+/** Formato del primo rilascio, con un solo livello: lo si legge ancora per non perdere il record. */
+export const LEGACY_KEY = 'rocchetto.salvataggio.v1';
+
+const emptyRecord = (): LevelRecord => ({ bestTime: null, bestButtons: 0 });
+export const emptySave = (): SaveData => ({ levels: [], unlocked: 1 });
+
+function parseRecord(value: unknown): LevelRecord {
+  if (typeof value !== 'object' || value === null) return emptyRecord();
+  const d = value as Record<string, unknown>;
+  return {
+    bestTime: typeof d.bestTime === 'number' && d.bestTime > 0 ? d.bestTime : null,
+    bestButtons: typeof d.bestButtons === 'number' && d.bestButtons >= 0 ? Math.floor(d.bestButtons) : 0,
+  };
+}
+
+function parse(raw: string | null): unknown {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function readSave(storage: Pick<Storage, 'getItem'>): SaveData {
+  const data = parse(storage.getItem(SAVE_KEY));
+  if (typeof data === 'object' && data !== null) {
+    const d = data as Record<string, unknown>;
+    const levels = Array.isArray(d.levels) ? d.levels.map(parseRecord) : [];
+    const unlocked = typeof d.unlocked === 'number' && d.unlocked >= 1 ? Math.floor(d.unlocked) : 1;
+    return { levels, unlocked };
+  }
+  const legacy = parse(storage.getItem(LEGACY_KEY));
+  if (typeof legacy === 'object' && legacy !== null) {
+    const record = parseRecord(legacy);
+    // Chi aveva un record del primo livello l'aveva finito: il secondo è aperto.
+    return { levels: [record], unlocked: record.bestTime === null ? 1 : 2 };
+  }
+  return emptySave();
+}
+
+export function recordOf(save: SaveData, level: number): LevelRecord {
+  return save.levels[level] ?? emptyRecord();
+}
+
+/**
+ * Unisce un traguardo al salvataggio: tempo più basso, più bottoni, e apre il livello dopo
+ * (senza superare `levelCount`).
+ */
+export function recordFinish(prev: SaveData, level: number, time: number, buttons: number, levelCount: number): SaveData {
+  const levels = [...prev.levels];
+  while (levels.length <= level) levels.push(emptyRecord());
+  const old = levels[level]!;
+  levels[level] = {
+    bestTime: old.bestTime === null ? time : Math.min(old.bestTime, time),
+    bestButtons: Math.max(old.bestButtons, buttons),
+  };
+  return { levels, unlocked: Math.min(levelCount, Math.max(prev.unlocked, level + 2)) };
+}
+
+export function writeSave(storage: Pick<Storage, 'setItem'>, data: SaveData): void {
+  try {
+    storage.setItem(SAVE_KEY, JSON.stringify(data));
+  } catch {
+    // Spazio pieno o storage disattivato: si gioca lo stesso, senza record.
+  }
+}

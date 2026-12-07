@@ -1,0 +1,119 @@
+export type Action = 'jump' | 'thread' | 'respawn' | 'pause';
+
+const KEY_ACTIONS: Record<string, Action> = {
+  Space: 'jump',
+  KeyE: 'thread',
+  KeyR: 'respawn',
+};
+const GAME_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+
+// Mappa standard dei gamepad: 0 = A, 2 = X, 3 = Y, 7 = RT, 9 = Start.
+const PAD_ACTIONS: Array<[number, Action]> = [
+  [0, 'jump'],
+  [2, 'thread'],
+  [3, 'respawn'],
+  [9, 'pause'],
+];
+const DEADZONE = 0.18;
+
+const dz = (v: number) => (Math.abs(v) < DEADZONE ? 0 : v);
+
+/**
+ * Tastiera, mouse e gamepad in un solo posto. Le pressioni restano in coda finché il passo fisso
+ * del gioco non le consuma, così un tasto premuto tra due passi non va perso.
+ */
+export class Input {
+  private keys = new Set<string>();
+  private pressed = new Set<Action>();
+  private padPrev: boolean[] = [];
+  private padMove = { x: 0, y: 0 };
+  private padLook = { x: 0, y: 0 };
+  private padJump = false;
+  private padRun = false;
+  private mouseDX = 0;
+  private mouseDY = 0;
+
+  constructor(private readonly lockTarget: HTMLElement) {
+    addEventListener('keydown', (e) => {
+      if (GAME_KEYS.has(e.code)) e.preventDefault();
+      if (e.repeat) return;
+      this.keys.add(e.code);
+      const action = KEY_ACTIONS[e.code];
+      if (action) this.pressed.add(action);
+    });
+    addEventListener('keyup', (e) => this.keys.delete(e.code));
+    addEventListener('blur', () => this.keys.clear());
+    addEventListener('mousemove', (e) => {
+      if (document.pointerLockElement !== this.lockTarget) return;
+      this.mouseDX += e.movementX;
+      this.mouseDY += e.movementY;
+    });
+    addEventListener('mousedown', (e) => {
+      if (document.pointerLockElement === this.lockTarget && e.button === 0) this.pressed.add('thread');
+    });
+  }
+
+  /** Da chiamare una volta per frame: legge il primo gamepad collegato. */
+  poll(): void {
+    const pad = navigator.getGamepads?.().find((p) => p?.connected) ?? null;
+    if (!pad) {
+      this.padMove = { x: 0, y: 0 };
+      this.padLook = { x: 0, y: 0 };
+      this.padJump = this.padRun = false;
+      return;
+    }
+    this.padMove = { x: dz(pad.axes[0] ?? 0), y: -dz(pad.axes[1] ?? 0) };
+    this.padLook = { x: dz(pad.axes[2] ?? 0), y: dz(pad.axes[3] ?? 0) };
+    const down = pad.buttons.map((b) => b.pressed);
+    for (const [index, action] of PAD_ACTIONS) {
+      if (down[index] && !this.padPrev[index]) this.pressed.add(action);
+    }
+    this.padJump = down[0] ?? false;
+    this.padRun = (down[7] ?? false) || (down[5] ?? false);
+    this.padPrev = down;
+  }
+
+  /** Direzione voluta: x a destra, y in avanti, lunghezza al massimo 1. */
+  move(): { x: number; y: number } {
+    const k = (code: string) => (this.keys.has(code) ? 1 : 0);
+    let x = k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft') + this.padMove.x;
+    let y = k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown') + this.padMove.y;
+    const l = Math.hypot(x, y);
+    if (l > 1) {
+      x /= l;
+      y /= l;
+    }
+    return { x, y };
+  }
+
+  jumpHeld(): boolean {
+    return this.keys.has('Space') || this.padJump;
+  }
+
+  runHeld(): boolean {
+    return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.padRun;
+  }
+
+  consume(action: Action): boolean {
+    return this.pressed.delete(action);
+  }
+
+  /** Pressione finta, per il bot di collaudo. */
+  press(action: Action): void {
+    this.pressed.add(action);
+  }
+
+  clearPressed(): void {
+    this.pressed.clear();
+  }
+
+  /** Spostamento della camera dall'ultimo frame: mouse in pixel, levetta destra già scalata. */
+  takeLook(dt: number): { x: number; y: number } {
+    const look = {
+      x: this.mouseDX * 0.0025 + this.padLook.x * 2.6 * dt,
+      y: this.mouseDY * 0.0025 + this.padLook.y * 1.8 * dt,
+    };
+    this.mouseDX = this.mouseDY = 0;
+    return look;
+  }
+}

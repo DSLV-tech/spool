@@ -1,0 +1,624 @@
+"""
+Costruisce gli oggetti 3D di Spool e li esporta in public/models/props.glb.
+
+Uso (dalla cartella del progetto):
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P blender/build_props.py
+
+Ogni oggetto ha un nome fisso che il gioco usa per trovarlo. Convenzioni (in coordinate del gioco, Y in alto):
+  - rocchetto_corpo, rocchetto_gamba  scala reale; il corpo ha l'origine al centro della capsula,
+                                      la gamba all'anca. Guardano verso +Z del gioco (-Y in Blender).
+  - flangia      raggio 1, spessore 0.1, origine al centro: il gioco la scala per ogni rocchetto.
+  - anima        il filo avvolto: raggio 1, altezza 1, origine al centro.
+  - bottone      raggio 1, spessore 0.31, origine al centro, quattro fori veri.
+  - spillo       lungo 1, punta all'origine, testa in alto.
+  - ditale       raggio di base 1, alto 1.5, origine alla base.
+  - puntaspilli  raggio 1 come una sfera, origine al centro: segue il collider a sfera del gioco.
+  - lama, impugnatura, macchina  scala reale; la macchina ha l'origine alla base.
+  - ago          barra e ago della macchina, punta all'origine (sulla macchina: x -32, quota 18 dalla base).
+  - piedino      il premistoffa, origine al centro (sulla macchina: x -32, quota 12.7, z +0.5 nel gioco).
+  - ferro        ferro da stiro a scala reale: lungo 6 (punta verso +X di Blender), largo 4.6, piastra e
+                 scocca alte 1.75, manico dietro alto fino a 3.35. Origine al centro della piastra, in basso.
+  - molletta     molletta da bucato lunga 1, origine in fondo, ganasce in alto.
+  - gomitolo     gomitolo di raggio 1, origine al centro; il filo usa il materiale "filo".
+I materiali hanno nomi che il gioco riconosce per applicare le sue texture (legno, filo, ditale, tessuto).
+"""
+
+import math
+import os
+import sys
+
+import bmesh
+import bpy
+from mathutils import Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "..", "public", "models", "props.glb")
+RENDERS = os.path.join(HERE, "renders")
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+
+
+# ---------------------------------------------------------------- utilità
+
+def srgb(hex_color):
+    """Esadecimale sRGB → RGBA lineare, come vuole Blender."""
+    h = hex_color.lstrip("#")
+    out = []
+    for i in (0, 2, 4):
+        c = int(h[i:i + 2], 16) / 255
+        out.append(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4)
+    return (*out, 1.0)
+
+
+def material(name, color, metal=0.0, rough=0.5):
+    m = bpy.data.materials.get(name)
+    if m:
+        return m
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    bsdf = m.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = srgb(color)
+    bsdf.inputs["Metallic"].default_value = metal
+    bsdf.inputs["Roughness"].default_value = rough
+    m.diffuse_color = srgb(color)  # per il render di controllo in Workbench
+    return m
+
+
+M = {
+    "legno": material("legno", "#b07a48", 0, 0.65),
+    "filo": material("filo", "#c8372d", 0, 0.85),
+    "foro": material("foro", "#4a2c17", 0, 1.0),
+    "bianco": material("occhio", "#fffaf0", 0, 0.25),
+    "nero": material("nero", "#1a1210", 0, 0.2),
+    "guance": material("guance", "#f08a7a", 0, 0.6),
+    "bottone": material("bottone", "#2f6f8f", 0, 0.35),
+    "acciaio": material("acciaio", "#d8dde3", 1, 0.22),
+    "testa": material("testa", "#c8372d", 0, 0.25),
+    "ditale": material("ditale", "#b9bcc2", 0.85, 0.35),
+    "tessuto": material("tessuto", "#e8743b", 0, 0.95),
+    "feltro": material("feltro", "#4f8a3c", 0, 0.95),
+    "plastica": material("plastica_nera", "#2b2b2f", 0, 0.45),
+    "smalto": material("smalto", "#1f2a26", 0.35, 0.3),
+    "oro": material("oro", "#c99a3c", 1, 0.3),
+    "ferro": material("ferro", "#7cc6c0", 0.1, 0.3),
+    "manico": material("manico", "#f3e6cf", 0, 0.4),
+    "molla": material("molla", "#c9ced4", 1, 0.25),
+}
+
+
+def link(obj):
+    scene.collection.objects.link(obj)
+    return obj
+
+
+def select(*objs):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+
+
+def set_material(obj, mat):
+    obj.data.materials.clear()
+    obj.data.materials.append(mat)
+
+
+def apply_modifiers(obj):
+    select(obj)
+    for mod in list(obj.modifiers):
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
+def bevel(obj, width, segments=3, angle=40):
+    mod = obj.modifiers.new("bevel", "BEVEL")
+    mod.width = width
+    mod.segments = segments
+    mod.limit_method = "ANGLE"
+    mod.angle_limit = math.radians(angle)
+    apply_modifiers(obj)
+
+
+def finish(obj, name, angle=35):
+    """Applica le trasformazioni (l'origine resta quella del mondo), ammorbidisce e dà il nome definitivo."""
+    select(obj)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(angle))
+    obj.name = name
+    obj.data.name = name
+    return obj
+
+
+def join(objs, name):
+    select(*objs)
+    bpy.ops.object.join()
+    obj = bpy.context.view_layer.objects.active
+    obj.name = name
+    return obj
+
+
+def cylinder(r, depth, z=0.0, mat=None, verts=48, x=0.0, y=0.0, r2=None):
+    if r2 is None:
+        bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=depth, location=(x, y, z))
+    else:
+        bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r, radius2=r2, depth=depth, location=(x, y, z))
+    obj = bpy.context.view_layer.objects.active
+    if mat:
+        set_material(obj, mat)
+    return obj
+
+
+def sphere(r, loc, mat, seg=32, rings=16):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=rings, radius=r, location=loc)
+    obj = bpy.context.view_layer.objects.active
+    set_material(obj, mat)
+    return obj
+
+
+def box(size, loc, mat, bevel_width=0.0, segments=3):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
+    obj = bpy.context.view_layer.objects.active
+    obj.scale = size
+    select(obj)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    set_material(obj, mat)
+    if bevel_width:
+        bevel(obj, bevel_width, segments)
+    return obj
+
+
+def lathe(name, profile, mat, steps=64):
+    """Rivoluzione di un profilo (raggio, quota) attorno all'asse Z."""
+    bm = bmesh.new()
+    verts = [bm.verts.new((r, 0.0, z)) for r, z in profile]
+    edges = [bm.edges.new((verts[i], verts[i + 1])) for i in range(len(verts) - 1)]
+    bmesh.ops.spin(bm, geom=verts + edges, cent=(0, 0, 0), axis=(0, 0, 1),
+                   angle=2 * math.pi, steps=steps, use_duplicate=False)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    obj = link(bpy.data.objects.new(name, me))
+    set_material(obj, mat)
+    return obj
+
+
+def cylinder_uv(obj, z_min, z_max, u_repeat=1.0):
+    """UV cilindriche: u attorno all'asse, v lungo l'altezza (per le texture disegnate dal gioco)."""
+    me = obj.data
+    uv = me.uv_layers.new(name="UVMap") if not me.uv_layers else me.uv_layers[0]
+    for poly in me.polygons:
+        us = []
+        for li in poly.loop_indices:
+            co = me.vertices[me.loops[li].vertex_index].co
+            us.append((math.atan2(co.y, co.x) / (2 * math.pi) + 0.5, li, co.z))
+        span = max(u for u, _, _ in us) - min(u for u, _, _ in us)
+        for u, li, z in us:
+            if span > 0.5 and u < 0.5:
+                u += 1.0
+            uv.data[li].uv = (u * u_repeat, (z - z_min) / (z_max - z_min))
+
+
+def boolean_difference(obj, cutter):
+    mod = obj.modifiers.new("buchi", "BOOLEAN")
+    mod.operation = "DIFFERENCE"
+    mod.solver = "EXACT"
+    mod.object = cutter
+    apply_modifiers(obj)
+    bpy.data.objects.remove(cutter, do_unlink=True)
+
+
+# ---------------------------------------------------------------- pezzi del rocchetto
+
+def flangia():
+    disc = cylinder(1.0, 0.1, mat=M["legno"], verts=64)
+    hole = cylinder(0.22, 0.3, mat=M["legno"], verts=32)
+    boolean_difference(disc, hole)
+    bevel(disc, 0.025, 3)
+    # Fondo scuro del foro, appena sotto la faccia superiore.
+    plug = cylinder(0.225, 0.06, z=0.0, mat=M["foro"], verts=32)
+    return finish(join([disc, plug], "flangia"), "flangia")
+
+
+def anima():
+    # Il filo avvolto non è mai un cilindro perfetto: un filo di pancia nel mezzo.
+    profile = [(0.0, 0.5), (0.97, 0.5), (1.0, 0.45)]
+    profile += [(1.0 + 0.025 * math.sin(math.pi * (0.45 - z) / 0.9), z) for z in (0.3, 0.1, -0.1, -0.3)]
+    profile += [(1.0, -0.45), (0.97, -0.5), (0.0, -0.5)]
+    core = lathe("anima", profile, M["filo"], steps=64)
+    cylinder_uv(core, -0.5, 0.5)
+    return finish(core, "anima", angle=30)
+
+
+def bottone(name="bottone"):
+    profile = [
+        (0.0, 0.08), (0.5, 0.08), (0.62, 0.095), (0.72, 0.14), (0.82, 0.155),
+        (0.92, 0.135), (0.985, 0.08), (1.0, 0.0), (0.985, -0.08), (0.94, -0.13),
+        (0.85, -0.15), (0.0, -0.15),
+    ]
+    disc = lathe(name, profile, M["bottone"], steps=64)
+    cutters = [cylinder(0.09, 0.6, x=x, y=y, verts=20) for x in (-0.21, 0.21) for y in (-0.21, 0.21)]
+    boolean_difference(disc, join(cutters, "fori"))
+    return finish(disc, name, angle=50)
+
+
+def rocchetto():
+    parts = []
+    core = cylinder(0.36, 0.8, z=0.07, mat=M["filo"], verts=40)
+    parts.append(core)
+    for z in (0.53, -0.39):
+        f = cylinder(0.5, 0.12, z=z, mat=M["legno"], verts=48)
+        bevel(f, 0.03, 3)
+        parts.append(f)
+    hole = cylinder(0.12, 0.02, z=0.592, mat=M["foro"], verts=24)
+    parts.append(hole)
+    # Occhi verso -Y di Blender, che nel gioco è +Z.
+    for side in (-1, 1):
+        eye = sphere(0.13, (side * 0.15, -0.31, 0.24), M["bianco"])
+        eye.scale = (1, 0.55, 1.1)
+        pupil = sphere(0.065, (side * 0.14, -0.37, 0.22), M["nero"], 20, 10)
+        pupil.scale = (1, 0.6, 1.1)
+        shine = sphere(0.022, (side * 0.14 + 0.025, -0.405, 0.255), M["bianco"], 12, 6)
+        cheek = sphere(0.06, (side * 0.27, -0.29, 0.08), M["guance"], 16, 8)
+        cheek.scale = (1, 0.35, 0.6)
+        parts += [eye, pupil, shine, cheek]
+    # Il capo del filo: esce dall'avvolgimento e ricade dietro.
+    curve = bpy.data.curves.new("capo", "CURVE")
+    curve.dimensions = "3D"
+    curve.bevel_depth = 0.025
+    curve.bevel_resolution = 2
+    spline = curve.splines.new("BEZIER")
+    pts = [(0.3, 0.2, 0.25), (0.22, 0.42, 0.05), (0.12, 0.55, -0.3)]
+    spline.bezier_points.add(len(pts) - 1)
+    for bp, p in zip(spline.bezier_points, pts):
+        bp.co = p
+        bp.handle_left_type = bp.handle_right_type = "AUTO"
+    tail = link(bpy.data.objects.new("capo", curve))
+    select(tail)
+    bpy.ops.object.convert(target="MESH")
+    tail = bpy.context.view_layer.objects.active
+    set_material(tail, M["filo"])
+    parts.append(tail)
+    body = finish(join(parts, "rocchetto_corpo"), "rocchetto_corpo")
+
+    stick = cylinder(0.04, 0.2, z=-0.1, mat=M["nero"], verts=12)
+    foot = bottone("piede")
+    foot.scale = (0.16, 0.16, 0.3)
+    foot.location = (0, -0.04, -0.23)
+    select(foot)
+    bpy.ops.object.transform_apply(location=True, rotation=False, scale=True)
+    leg = finish(join([stick, foot], "rocchetto_gamba"), "rocchetto_gamba", angle=50)
+    return body, leg
+
+
+# ---------------------------------------------------------------- oggetti della sartoria
+
+def spillo():
+    shaft = cylinder(0.018, 0.86, z=0.48, mat=M["acciaio"], verts=12)
+    tip = cylinder(0.018, 0.05, z=0.025, mat=M["acciaio"], verts=12, r2=0.0)
+    tip.rotation_euler = (math.pi, 0, 0)
+    head = sphere(0.1, (0, 0, 0.94), M["testa"], 24, 12)
+    return finish(join([shaft, tip, head], "spillo"), "spillo", angle=60)
+
+
+def ditale():
+    profile = [
+        (0.0, 1.5), (0.35, 1.49), (0.6, 1.45), (0.78, 1.37), (0.88, 1.25),
+        (0.9, 1.15), (0.97, 0.2), (1.02, 0.17), (1.05, 0.1), (1.04, 0.03),
+        (1.0, 0.0), (0.0, 0.0),
+    ]
+    obj = lathe("ditale", profile, M["ditale"], steps=72)
+    cylinder_uv(obj, 0.0, 1.5, u_repeat=1.0)
+    return finish(obj, "ditale", angle=40)
+
+
+def puntaspilli():
+    """Puntaspilli a pomodoro: otto spicchi e la corona di feltro in cima."""
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=48, radius=1.0)
+    ball = bpy.context.view_layer.objects.active
+    set_material(ball, M["tessuto"])
+    for v in ball.data.vertices:
+        co = v.co
+        theta = math.atan2(co.y, co.x)
+        lat = math.sqrt(max(0.0, 1 - co.z * co.z))
+        groove = (1 - math.cos(8 * theta)) / 2
+        v.co = co * (1 - 0.035 * groove ** 3 * lat)
+    cylinder_uv(ball, -1.0, 1.0, u_repeat=1.0)
+
+    bm = bmesh.new()
+    pts = []
+    for i in range(12):
+        a = i / 12 * 2 * math.pi
+        r = 0.42 if i % 2 == 0 else 0.16
+        pts.append(bm.verts.new((math.cos(a) * r, math.sin(a) * r, 0)))
+    face = bm.faces.new(pts)
+    ext = bmesh.ops.extrude_face_region(bm, geom=[face])
+    for v in [e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)]:
+        v.co.z += 0.03
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("corona")
+    bm.to_mesh(me)
+    bm.free()
+    crown = link(bpy.data.objects.new("corona", me))
+    set_material(crown, M["feltro"])
+    # Le punte della corona seguono la curva della sfera.
+    for v in crown.data.vertices:
+        d = math.hypot(v.co.x, v.co.y)
+        v.co.z += math.sqrt(max(0.0, 1 - d * d)) - 0.005
+    stem = cylinder(0.05, 0.12, z=1.04, mat=M["feltro"], verts=12)
+    return finish(join([ball, crown, stem], "puntaspilli"), "puntaspilli", angle=50)
+
+
+def lama():
+    """Lama a scala reale: larga 1.4, lunga 16, spessa 0.16; in Blender la lunghezza è lungo Y."""
+    w, half, t = 0.7, 8.0, 0.16
+    outline = [(-w, -half), (w, -half), (w, half * 0.55), (w * 0.35, half), (-w * 0.2, half), (-w, half * 0.2)]
+    bm = bmesh.new()
+    verts = [bm.verts.new((x, y, -t / 2)) for x, y in outline]
+    face = bm.faces.new(verts)
+    ext = bmesh.ops.extrude_face_region(bm, geom=[face])
+    for v in [e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)]:
+        v.co.z += t
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("lama")
+    bm.to_mesh(me)
+    bm.free()
+    blade = link(bpy.data.objects.new("lama", me))
+    set_material(blade, M["acciaio"])
+    bevel(blade, 0.04, 2, angle=30)
+    return finish(blade, "lama", angle=30)
+
+
+def impugnatura():
+    bpy.ops.mesh.primitive_torus_add(major_radius=1.6, minor_radius=0.32, major_segments=48, minor_segments=14)
+    ring = bpy.context.view_layer.objects.active
+    ring.scale = (1.25, 1.0, 1.0)
+    set_material(ring, M["plastica"])
+    return finish(ring, "impugnatura", angle=60)
+
+
+def macchina():
+    """Macchina da cucire d'epoca, generica e senza marchi. Scala reale, origine alla base."""
+    parts = [
+        box((80, 34, 6), (0, 0, 3), M["legno"], 0.8),
+        box((70, 24, 5), (0, 0, 8.5), M["smalto"], 1.5),
+        box((14, 16, 40), (24, 0, 31), M["smalto"], 3.5, 4),
+        box((56, 14, 13), (-2, 0, 50), M["smalto"], 4.5, 5),
+        box((12, 14, 22), (-30, 0, 42), M["smalto"], 3.0, 4),
+        box((57.5, 14.4, 0.7), (-2, 0, 44.6), M["oro"]),
+        box((14.4, 16.4, 0.7), (24, 0, 18), M["oro"]),
+        box((14.4, 16.4, 0.7), (24, 0, 22), M["oro"]),
+        box((40, 14.3, 0.5), (-4, 0, 55.2), M["oro"]),
+        box((6, 10, 1.2), (-32, 0, 11.6), M["acciaio"], 0.3),  # piastra dell'ago
+    ]
+    # Volano con raggi.
+    rim = None
+    bpy.ops.mesh.primitive_torus_add(major_radius=8.5, minor_radius=0.9, major_segments=64, minor_segments=12,
+                                     location=(33, 0, 44), rotation=(0, math.pi / 2, 0))
+    rim = bpy.context.view_layer.objects.active
+    set_material(rim, M["smalto"])
+    parts.append(rim)
+    hub = cylinder(1.6, 3, mat=M["acciaio"], verts=24)
+    hub.location = (33, 0, 44)
+    hub.rotation_euler = (0, math.pi / 2, 0)
+    parts.append(hub)
+    for i in range(5):
+        a = i / 5 * 2 * math.pi
+        spoke = box((1.0, 0.9, 8), (33, 0, 44), M["smalto"])
+        spoke.rotation_euler = (a, 0, 0)
+        spoke.location = (33, math.sin(a) * -4, 44 + math.cos(a) * 4)
+        parts.append(spoke)
+    # Ago e piedino sono oggetti a parte (ago(), piedino()): il livello 2 fa muovere l'ago.
+    # Portarocchetto in cima, con un rocchetto di filo rosso.
+    pin = cylinder(0.4, 6, z=59, x=14, mat=M["acciaio"], verts=12)
+    spool_core = cylinder(2.5, 6, z=60.6, x=14, mat=M["filo"], verts=40)
+    spool_bottom = cylinder(3, 0.6, z=57.3, x=14, mat=M["legno"], verts=48)
+    spool_top = cylinder(3, 0.6, z=63.9, x=14, mat=M["legno"], verts=48)
+    parts += [pin, spool_core, spool_bottom, spool_top]
+    for p in parts:
+        select(p)
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    return finish(join(parts, "macchina"), "macchina", angle=40)
+
+
+def ago():
+    """Barra e ago della macchina, con la punta all'origine. Sulla macchina va a (-32, 0, 18) di Blender."""
+    bar = cylinder(0.7, 10, z=11, mat=M["acciaio"], verts=16)
+    needle = cylinder(0.35, 6, z=3, mat=M["acciaio"], verts=12, r2=0.08)
+    needle.rotation_euler = (math.pi, 0, 0)
+    select(needle)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+    return finish(join([bar, needle], "ago"), "ago", angle=50)
+
+
+def piedino():
+    """Piedino premistoffa, origine al centro. Sulla macchina va a (-32, -0.5, 12.7) di Blender."""
+    return finish(box((3, 5, 0.8), (0, 0, 0), M["acciaio"], 0.2), "piedino")
+
+
+def prism(name, outline, z0, z1, mat):
+    """Prisma da un contorno (x, y) chiuso, tra le quote z0 e z1."""
+    bm = bmesh.new()
+    verts = [bm.verts.new((x, y, z0)) for x, y in outline]
+    face = bm.faces.new(verts)
+    ext = bmesh.ops.extrude_face_region(bm, geom=[face])
+    for v in [e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)]:
+        v.co.z = z1
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    obj = link(bpy.data.objects.new(name, me))
+    set_material(obj, mat)
+    return obj
+
+
+def iron_outline(half_len, half_w, inset=0.0):
+    """Pianta del ferro: dietro dritto, davanti a punta arrotondata verso +X."""
+    pts = [(-half_len + inset, -half_w + inset)]
+    for i in range(13):
+        a = i / 12
+        # Dal fianco destro alla punta e al fianco sinistro: una curva a ogiva.
+        y = (-half_w + inset) * math.cos(a * math.pi / 2) if a < 1 else 0.0
+        pts.append((-0.2 + (half_len - inset + 0.2) * math.sin(a * math.pi / 2), y))
+    for x, y in reversed(pts[1:-1]):
+        pts.append((x, -y))
+    pts.append((-half_len + inset, half_w - inset))
+    return pts
+
+
+def ferro():
+    """Ferro da stiro gigante: piastra d'acciaio, scocca turchese, manico color crema sulla parte dietro."""
+    sole = prism("piastra", iron_outline(3.0, 2.3), 0.0, 0.35, M["acciaio"])
+    bevel(sole, 0.06, 2, angle=30)
+    shell = prism("scocca", iron_outline(3.0, 2.3, 0.12), 0.35, 1.75, M["ferro"])
+    bevel(shell, 0.28, 4, angle=30)
+    grip = box((2.6, 0.9, 0.42), (-1.5, 0, 3.13), M["manico"], 0.18, 4)
+    rear_post = box((0.55, 0.8, 1.5), (-2.5, 0, 2.4), M["manico"], 0.15, 3)
+    front_post = box((0.55, 0.8, 1.5), (-0.5, 0, 2.4), M["manico"], 0.15, 3)
+    dial = cylinder(0.45, 0.25, z=1.8, x=-1.5, y=1.55, mat=M["manico"], verts=24)
+    mark = box((0.1, 0.5, 0.06), (-1.5, 1.75, 1.95), M["nero"])
+    cord = cylinder(0.18, 1.6, z=1.0, x=-3.6, mat=M["plastica"], verts=12)
+    cord.rotation_euler = (0, math.radians(70), 0)
+    parts = [sole, shell, grip, rear_post, front_post, dial, mark, cord]
+    for p in parts:
+        select(p)
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    return finish(join(parts, "ferro"), "ferro", angle=40)
+
+
+def molletta():
+    """Molletta di legno lunga 1: due rebbi e la molla d'acciaio, origine in fondo."""
+    parts = []
+    for side in (-1, 1):
+        prong = box((0.16, 0.11, 1.0), (0, side * 0.075, 0.5), M["legno"], 0.03, 2)
+        # Le ganasce in alto si stringono sul filo, la coda in basso si allarga un poco.
+        prong.rotation_euler = (side * math.radians(3), 0, 0)
+        parts.append(prong)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.12, minor_radius=0.025, major_segments=24, minor_segments=8,
+                                     location=(0, 0, 0.42), rotation=(0, math.pi / 2, 0))
+    spring = bpy.context.view_layer.objects.active
+    set_material(spring, M["molla"])
+    parts.append(spring)
+    for p in parts:
+        select(p)
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    return finish(join(parts, "molletta"), "molletta", angle=50)
+
+
+def gomitolo():
+    """Gomitolo di raggio 1: la sfera avvolta più tre giri di filo sopra, inclinati."""
+    ball = sphere(1.0, (0, 0, 0), M["filo"], 48, 24)
+    parts = [ball]
+    for rx, ry in ((0.5, 0.2), (-0.7, 0.9), (1.2, -0.6)):
+        bpy.ops.mesh.primitive_torus_add(major_radius=1.0, minor_radius=0.045, major_segments=64, minor_segments=8,
+                                         rotation=(rx, ry, 0))
+        loop = bpy.context.view_layer.objects.active
+        set_material(loop, M["filo"])
+        select(loop)
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+        parts.append(loop)
+    return finish(join(parts, "gomitolo"), "gomitolo", angle=60)
+
+
+# ---------------------------------------------------------------- costruzione, export e render
+
+objs = []
+body, leg = rocchetto()
+objs += [body, leg]
+for build in (flangia, anima, bottone, spillo, ditale, puntaspilli, lama, impugnatura, macchina, ago, piedino,
+              ferro, molletta, gomitolo):
+    objs.append(build())
+
+# Il gioco ignora la posizione degli oggetti: li mettiamo in fila solo per il render di controllo.
+for o in objs:
+    o.location = (0, 0, 0)
+
+bpy.ops.export_scene.gltf(
+    filepath=os.path.abspath(OUT),
+    export_format="GLB",
+    export_apply=True,
+    export_yup=True,
+    export_texcoords=True,
+    export_normals=True,
+    export_materials="EXPORT",
+    export_cameras=False,
+    export_lights=False,
+)
+print("ESPORTATO", os.path.abspath(OUT), os.path.getsize(OUT))
+
+if "--no-render" not in sys.argv:
+    os.makedirs(RENDERS, exist_ok=True)
+    showcase = {
+        "rocchetto_corpo": (0.0, 2.2), "rocchetto_gamba": (0.0, 2.2),
+        "flangia": (1.6, 0.8), "anima": (1.6, 0.35), "bottone": (3.6, 0.6),
+        "spillo": (5.2, 1.6), "ditale": (6.8, 0.6), "puntaspilli": (9.4, 1.0),
+    }
+    keep = set(showcase)
+    for o in objs:
+        if o.name in keep:
+            x, s = showcase[o.name]
+            o.scale = (s, s, s)
+            o.location = (x, 0, 0)
+        else:
+            o.hide_render = True
+    body.location = (0, 0, 1.6)
+    leg.location = (0.18 * 2.2, 0, 1.6 - 0.45 * 2.2)
+    leg2 = leg.copy()
+    leg2.location = (-0.18 * 2.2, 0, 1.6 - 0.45 * 2.2)
+    link(leg2)
+    bpy.data.objects["flangia"].location = (1.6, 0, 0.9)
+    bpy.data.objects["anima"].location = (1.6, 0, 0.45)
+
+    cam_data = bpy.data.cameras.new("cam")
+    cam = link(bpy.data.objects.new("cam", cam_data))
+    cam.location = (4.8, -14, 5)
+    cam.rotation_euler = (math.radians(76), 0, 0)
+    cam_data.lens = 42
+    scene.camera = cam
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.display.shading.light = "STUDIO"
+    scene.display.shading.color_type = "MATERIAL"
+    scene.display.shading.show_shadows = True
+    scene.display.shading.show_cavity = True
+    scene.render.resolution_x, scene.render.resolution_y = 1600, 700
+    scene.render.filepath = os.path.join(RENDERS, "props.png")
+    bpy.ops.render.render(write_still=True)
+
+    for o in scene.objects:
+        o.hide_render = o.name not in ("macchina", "ago", "piedino", "cam")
+    m = bpy.data.objects["macchina"]
+    m.scale = (1, 1, 1)
+    m.location = (0, 0, 0)
+    m.hide_render = False
+    bpy.data.objects["ago"].location = (-32, 0, 18)
+    bpy.data.objects["piedino"].location = (-32, -0.5, 12.7)
+    cam.location = (-60, -150, 70)
+    cam.rotation_euler = (math.radians(78), 0, math.radians(-22))
+    scene.render.filepath = os.path.join(RENDERS, "macchina.png")
+    bpy.ops.render.render(write_still=True)
+
+    for o in scene.objects:
+        o.hide_render = o.name not in ("lama", "impugnatura", "cam")
+    bpy.data.objects["lama"].location = (0, 0, 0)
+    bpy.data.objects["impugnatura"].location = (0, -10, 0)
+    cam.location = (14, -30, 18)
+    cam.rotation_euler = (math.radians(60), 0, math.radians(28))
+    scene.render.filepath = os.path.join(RENDERS, "forbici.png")
+    bpy.ops.render.render(write_still=True)
+
+    for o in scene.objects:
+        o.hide_render = o.name not in ("ferro", "molletta", "gomitolo", "cam")
+    bpy.data.objects["ferro"].location = (0, 0, 0)
+    g = bpy.data.objects["gomitolo"]
+    g.scale = (1.6, 1.6, 1.6)
+    g.location = (6.5, 0, 1.6)
+    mol = bpy.data.objects["molletta"]
+    mol.scale = (2.5, 2.5, 2.5)
+    mol.location = (-6, 0, 0)
+    cam.location = (3, -16, 9)
+    cam.rotation_euler = (math.radians(66), 0, math.radians(6))
+    scene.render.filepath = os.path.join(RENDERS, "stiro.png")
+    bpy.ops.render.render(write_still=True)
+    print("RENDER FATTI")

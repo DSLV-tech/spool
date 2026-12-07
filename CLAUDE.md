@@ -1,0 +1,113 @@
+# Spool — passaggio di consegne
+
+Questo file serve a riprendere il progetto da un'altra sessione o da un altro account. Claude Code lo legge
+da solo all'apertura della cartella. Lingua del progetto: **italiano** (codice, commenti, testi del gioco).
+
+## Cos'è
+
+Platform 3D nel browser, tema originale. Spool, un rocchetto di filo vivente, cerca il ditale d'oro
+in una sartoria gigante. Tre livelli, ognuno sbloccato dal precedente:
+Il gioco si chiamava "Rocchetto": la cartella e le chiavi del salvataggio tengono il vecchio nome.
+
+| # | Nome | Meccaniche |
+|---|------|------------|
+| 1 | La sartoria | rocchetti a scalini, metro a nastro, bottoni mobili, puntaspilli, spilli a cui agganciare il filo (pendolo), forbici aperte |
+| 2 | La macchina da cucire | metro girevole, bordo del basamento, stoffa che scorre contro, ago che punge a colpi, bottone-ascensore, spilli piantati, ditali a gradini |
+| 3 | L'asse da stiro | cesto di gomitoli (sfere), spugna che rilancia, ferro caldo che va e viene (sopra si viaggia, davanti scotta), colonna di vapore, filo del bucato con mollette, staffetta di due ferri in fase opposta |
+
+L'immagine di concept (fatta con Gemini) è `docs/concept-v1.png`; lo stack è descritto in `docs/STACK.md`
+(se mancano, erano accanto alla cartella del progetto nella sessione originale).
+
+## Requisiti e comandi
+
+- Node 24 (testato con 24.14), npm. Chrome installato (Playwright usa `channel: 'chrome'`).
+- Blender 4.5 solo per rigenerare i modelli: lo script `models` punta a `/Applications/Blender.app` (macOS).
+
+```bash
+npm install
+npm run dev          # Vite su http://localhost:5173 (nella sessione originale: porta 5179)
+npm test             # Vitest: logica pura (movimento, pendolo, vapore, scia, salvataggio, impostazioni, risoluzione, ascensore) — 30 test
+npm run test:e2e     # Playwright: il bot gioca i 3 livelli in fila — webServer su porta 5180
+npm run build        # tsc --noEmit + vite build in dist/
+npm run models       # Blender headless: rigenera public/models/props.glb e i render in blender/renders/
+```
+
+Stato alla consegna: unit test, e2e e build passano. Il bot finisce tutti i livelli con tutti i bottoni e
+0 cadute (livello 1: 23/23 in 39 s; livello 2: 21/21 in 58 s; livello 3: 23/23 in 42 s).
+**Mai provato a mano con tastiera e mouse**: è la prima cosa da fare.
+
+## Vincoli decisi dall'utente
+
+- **Niente audio ElevenLabs**: i suoni sono sintetizzati con la Web Audio API (`src/audio.ts`), nessun file audio.
+- **Modelli da Blender**: gli oggetti 3D vengono da `blender/build_props.py` (un solo GLB). Layout dei livelli
+  e collider stanno nel codice TypeScript, non nel file Blender.
+- Gioco originale: niente riferimenti a giochi esistenti, niente marchi (la macchina da cucire è generica).
+
+## Architettura
+
+- **Stack**: TypeScript strict (`noUncheckedIndexedAccess`), Vite 8, three.js 0.187 diretto (niente React),
+  Rapier 0.21 (`@dimforge/rapier3d`, WASM separato con `vite-plugin-wasm`, caricato con `import()` in
+  `main()`) con il character controller cinematico.
+- `src/main.ts` — ciclo di gioco a passo fisso 1/60 s. A ogni cambio di livello crea una scena e un mondo
+  Rapier nuovi (`buildStage`); modello, scia, corda e sole passano alla scena nuova. Gestisce menu, pausa,
+  vittoria, salvataggio, rispawn (spilli del tavolo, aghi, ferro caldo), trasporto delle piattaforme,
+  rimbalzo sulla spugna, vapore, pendolo col filo. In sviluppo espone `window.__spool`.
+- `src/level.ts` — tipi del livello e `Builder` con i mattoni (rocchetti, bottoni, metri, ditali, stoffe,
+  aghi, gomitoli, cesto, spugna, asse, ferro, caldaia, filo del bucato, mollette…), `updateLevel`,
+  `groundCarry`, `isMovingGround`, `touchesNeedle`, `touchesIron`, `steamAt`.
+- `src/levels.ts` — la disposizione dei tre livelli (`LEVELS`). Coordinate: tavolo a `TABLE_Y = -8`, sotto
+  `killY` si cade. Livelli 1 e 3 vanno verso −z (yaw 0), il 2 verso +x.
+- `src/logic/` — funzioni pure testate: `movement.ts` (camminata, salto variabile, coyote, buffer),
+  `swing.ts` (pendolo del filo), `steam.ts` (spinta del vapore), `save.ts` (record per livello e livelli
+  sbloccati, chiave `rocchetto.salvataggio.v2`, migra la v1).
+- `src/trail.ts` — la scia di filo: i punti lasciati in aria cadono finché toccano qualcosa.
+- `src/postfx.ts` — post-processing: scena in un target HDR con depth texture, poi una passata unica
+  (sfocatura dello sfondo, grading, vignettatura), bloom, OutputPass e FXAA. Niente MSAA sul target: su
+  GPU integrata costava il 40% degli fps. La luce: il sole viene da `level.sunDir`, che `backdrop` ricava
+  dalla posizione della finestra (in fondo alla strada di ogni livello). `src/dust.ts` è il pulviscolo.
+- `src/logic/settings.ts` — impostazioni grafiche (sfocatura sì/no), chiave `rocchetto.impostazioni.v1`.
+- `src/logic/resolution.ts` — risoluzione dinamica: sceglie il pixel ratio dalla durata media dei frame
+  (in `main.ts` riceve la durata grezza, non il `dt` limitato a 0,1 s, per riconoscere gli intoppi).
+- `src/props.ts` / `src/textures.ts` — carica il GLB e dà le texture disegnate su canvas ai materiali con
+  nome noto (`legno`, `filo`, `ditale`, `tessuto`); `restyle` clona e modifica un materiale per oggetto.
+- `src/hud.ts`, `index.html`, `src/style.css` — HUD, menu dei livelli (bloccati visibili ma disattivi),
+  pausa, schermata di vittoria con "Livello successivo".
+- `blender/compress.mjs` — comprime il GLB con meshopt dopo l'export (parte di `npm run models`) e controlla
+  che ingombri e UV non cambino. Per la quantizzazione `Props.get()` restituisce un gruppo con il nodo dentro:
+  non azzerare la trasformazione del nodo.
+- `blender/build_props.py` — oggetti con nomi fissi (convenzioni nel docstring). `finish()` applica le
+  trasformazioni: l'origine di ogni oggetto è quella del mondo. Blender (x, y, z) → gioco (x, z, −y).
+
+## Cose non ovvie (lette a caro prezzo)
+
+1. **Piattaforme mobili senza corpo rigido.** Bottoni, metri girevoli e ferro hanno collider *senza*
+   rigid body, spostati a mano con `setTranslation`/`setRotation` in `updateLevel`. Con un corpo
+   cinematico il character controller di Rapier, a contatto, a un passo blocca e al successivo raddoppia
+   lo spostamento, e lascia attraversare i pezzi in moto (il manico del ferro). Non tornare ai corpi cinematici.
+2. **Chi sta su una piattaforma mobile** (`riding` in `fixedStep`) si sposta del passo esatto della
+   piattaforma (`groundCarry`), senza la spinta in giù di terra, e il controller esclude quel collider con
+   un `filterPredicate`. Il raggio verso il basso (`groundCollider`) ricontrolla a ogni passo che sia ancora lì,
+   **prima** di `updateLevel`: dopo, una piattaforma veloce in discesa sarebbe già fuori dalla sua portata.
+3. **Il tempo comanda tutto ciò che si muove** (`simTime`, azzerato a ogni partenza): bottoni, metri, aghi
+   e ferro dipendono solo dal tempo, così una ripartenza rifà la stessa sequenza e il bot è deterministico.
+4. **Pointer lock in ritardo**: la richiesta è asincrona; se arriva quando non si gioca più, il gestore di
+   `pointerlockchange` lo rilascia, altrimenti i pulsanti del menu non si cliccano.
+5. Il fondo del cesto sta a `TABLE_Y + 0.5`, sopra gli spilli sparsi sul tavolo.
+
+## Bot di collaudo
+
+`src/dev/bot.ts` gioca un livello con i soli comandi del giocatore (direzione, corsa, salto, filo) a passi
+fissi. Un percorso per livello (`sartoria`, `macchina`, `stiro`); tappe `walk`, `jump`, `wait`, `swing`,
+`land`. Nella console del browser con `npm run dev`: `__spool.bot(0)`, `bot(1)`, `bot(2)`. Restituisce
+esito, tempo, bottoni, cadute, tappa fallita, bottoni mancanti e un diario delle tappe (per le oscillazioni
+anche il punto più basso, utile per piazzare i bottoni). Altri hook: `state()`, `start(livello)`,
+`teleport(x, y, z)`, `step(n)`, `drive(...)`, `press('jump' | 'thread')`.
+
+**Se cambi un livello, aggiorna il suo percorso nel bot**: il test e2e fallisce se il bot non arriva al
+ditale d'oro, cade, lascia bottoni o la pagina dà errori. È la prova che il livello resta fattibile.
+
+## Da fare
+
+La lista è in [`TODO.md`](TODO.md): illuminazione come nel concept (luci e colore, poi post-processing),
+taratura dei livelli (il peso del download è fatto).
+Spunta le voci lì quando sono fatte.

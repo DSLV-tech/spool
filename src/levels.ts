@@ -1,0 +1,271 @@
+import * as THREE from 'three';
+import type RAPIER from '@dimforge/rapier3d';
+import { Builder, swing, TABLE_Y, type Level } from './level';
+import { liftWave, type LiftTiming } from './logic/lift';
+import type { Props } from './props';
+import { threadTexture } from './textures';
+
+type Rapier = typeof RAPIER;
+
+const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+
+/**
+ * Tempi dell'ascensore del livello 2, in secondi. Salita e discesa non possono essere più brevi di così:
+ * con lo smoothstep l'accelerazione massima è 6·corsa/durata² e deve restare sotto la gravità del
+ * giocatore (32), altrimenti in discesa Spool si stacca e cade, e in cima viene lanciato in aria.
+ * Corsa 43: salita 4 s → 16, discesa 3,5 s → 21.
+ */
+const LIFT: LiftTiming = { low: 3, up: 4, high: 2.5, down: 3.5 };
+
+/** Primo livello: dal grande rocchetto d'inizio al ditale d'oro, attraverso la sartoria. */
+function sartoria(b: Builder): void {
+  b.backdrop(
+    { minX: -17, maxX: 17, minZ: -117, maxZ: 8 },
+    Array.from({ length: 10 }, (_, i) => [(i % 2 ? -1 : 1) * (18 + ((i * 7) % 15)), 5 - i * 13] as [number, number]),
+  );
+  b.sewingMachine(v(26, TABLE_Y, -150), -0.35, false);
+
+  // 1. Rocchetti a scalini.
+  b.spool(0, 0, 0, 3);
+  b.spool(0, -7.5, 1, 1.6);
+  b.spool(3, -12.5, 2.2, 1.6);
+  b.spool(-0.5, -17.5, 3.2, 1.5);
+  b.collectible(0, 2.2, -7.5);
+  b.collectible(3, 3.4, -12.5);
+  b.collectible(-0.5, 4.4, -17.5);
+  // Deviazione facoltativa: un rocchetto alto di lato.
+  b.spool(7.2, -14.5, 4, 1.3);
+  b.collectible(7.2, 5.2, -14.5);
+  b.collectible(7.2, 6.2, -14.5);
+
+  // 2. Il metro a nastro.
+  b.ruler(v(-0.5, 3.2, -19), v(-0.5, 3.2, -33));
+  for (const z of [-21.5, -25, -28.5, -32]) b.collectible(-0.5, 4.2, z);
+  b.spool(-0.5, -35, 3.2, 2);
+
+  // 3. Bottoni in movimento sopra il vuoto.
+  b.movingButton(v(0, 3.2, -39.5), v(3, 0, 0), swing(1.2));
+  b.movingButton(v(0, 4.2, -43.5), v(0, 1.4, 0), swing(1.5, 1));
+  b.movingButton(v(0, 3.2, -47.5), v(3, 0, 0), swing(1.2, Math.PI));
+  b.collectible(0, 5.6, -41.5);
+  b.collectible(0, 5.6, -45.5);
+
+  // 4. Primo ditale di ripartenza.
+  b.spool(0, -52.5, 4, 2.5);
+  b.checkpoint(-1.2, 4, -52.5);
+  b.collectible(1.3, 5, -52.5);
+
+  // 5. Il puntaspilli.
+  b.pincushion(v(0, -2, -63), 7);
+  b.collectible(0, 6.2, -63);
+  b.collectible(0, 5.2, -59.5);
+  b.collectible(0, 5.2, -66.5);
+
+  // 6. Gli spilli appesi al nastro: si attraversa col filo.
+  b.ribbon(v(0, 17.4, -66), v(0, 17.4, -86));
+  b.anchor(v(0, 11.2, -72));
+  b.anchor(v(0, 11.2, -79.5));
+  // All'altezza del punto più basso dell'oscillazione: si prendono al volo.
+  b.collectible(0, 5.2, -72.5);
+  b.collectible(0, 7.3, -79.5);
+
+  // 7. Il ditale e la seconda ripartenza.
+  b.thimblePlatform(0, -86, 2.6, 2.6);
+  b.checkpoint(1.3, 2.6, -86);
+  b.collectible(-1.2, 3.6, -86);
+
+  // 8. Le forbici aperte.
+  b.scissors(v(0, 2.6, -96.5), 16, THREE.MathUtils.degToRad(9));
+  b.collectible(-0.9, 3.6, -91);
+  b.collectible(0.9, 3.6, -93.5);
+  b.collectible(0, 3.6, -96.5);
+  b.collectible(0.9, 3.6, -99.5);
+  b.collectible(-0.9, 3.6, -102);
+
+  // 9. Il traguardo.
+  b.spool(0, -107.5, 2.6, 3);
+  b.goal(0, 2.6, -108);
+
+}
+
+
+/**
+ * Secondo livello: la macchina da cucire. Dal tavolo al basamento sul metro girevole, lungo il bordo
+ * di legno, sul piano di lavoro dove la stoffa scorre verso l'ago, poi su con l'ascensore a bottone
+ * fino al braccio e al rocchetto rosso in cima.
+ * La macchina ha la base a quota TABLE_Y e il piano di lavoro a quota 3 (vedi Builder.sewingMachine).
+ */
+function macchina(b: Builder): void {
+  b.backdrop(
+    { minX: -75, maxX: 45, minZ: -25, maxZ: 40 },
+    [[-70, 8], [-62, 40], [-20, 34], [10, 32], [40, 28], [52, -5]],
+    -Math.PI / 2, // la strada va verso +x: la finestra sta da quella parte
+  );
+  b.sewingMachine(v(0, TABLE_Y, 0), 0, true);
+  b.level.spawn.set(-56, -1.6, 26);
+  b.level.startYaw = -Math.PI / 2; // si guarda verso +x, verso la macchina
+
+  // 1. Dal tavolo al basamento: il metro che gira.
+  b.spool(-56, 26, -3, 3);
+  b.spool(-49.5, 26, -2.5, 1.5);
+  b.collectible(-49.5, -1.3, 26);
+  b.rotatingRuler(v(-40, -2, 26), 15, 0.55);
+  // Sul metro, a metà braccio: li raccoglie chi resta a bordo mentre gira da -x verso +z e +x.
+  b.collectible(-40, -0.8, 32);
+  b.collectible(-35.8, -0.8, 30.2);
+  b.spool(-30.5, 26, -2.3, 1.5);
+  b.collectible(-30.5, -1.1, 26);
+  b.spool(-30.5, 20.5, -2.2, 1.2);
+
+  // 2. Il bordo di legno del basamento (z da 12 a 17, quota -2).
+  b.checkpoint(-29, -2, 15);
+  b.buttonStack(-20, 14.5, -2, -0.8, 1.4);
+  b.collectible(-20, 0.4, 14.5);
+  b.collectible(-14, -1, 14.5);
+  b.buttonStack(-8, 14.5, -2, -0.6, 1.4);
+  b.collectible(-8, 0.6, 14.5);
+  b.collectible(-2, -1, 14.5);
+  // Gradini fino al piano di lavoro.
+  b.buttonStack(9, 14.5, -2, -0.5, 1.2);
+  b.thimble(12.5, 14.5, -2, 1.2, 1.2);
+  b.collectible(12.5, 2.6, 14.5);
+
+  // 3. Il piano di lavoro: un corridoio tra le stoffe piegate, la stoffa che scorre e l'ago.
+  b.checkpoint(15, 3, 8);
+  b.fabricPile(-35, 10, 1.2, 12, 3, 3.4);
+  b.fabricPile(-35, 10, -12, -1.2, 3, 3.4);
+  b.conveyor(-24, 10, -1.2, 1.2, 3.08, 2.4);
+  b.buttonStack(0, 0, 3.08, 3.6, 0.7);
+  b.buttonStack(-12, 0, 3.08, 3.6, 0.7);
+  for (const x of [5, 0, -6, -12, -18]) b.collectible(x, x === 0 || x === -12 ? 5 : 4.2, 0);
+  b.needle(-32, 0, 3.1, 10, 0.7);
+  b.collectible(-28, 4.2, 0);
+  b.checkpoint(-34.2, 3, 0);
+
+  // 4. L'ascensore: un bottone infilato su un filo teso, dal piano di lavoro fin sopra la testa.
+  // Sosta 3 s in basso (per salirci), sale in 4 s, sosta 2,5 s in cima (per scendere), torna giù in 3,5 s:
+  // ciclo di 13 s, chi lo perde aspetta al massimo 10 s (con il seno di prima erano 18, e in basso restava
+  // un istante solo).
+  b.movingButton(v(-38, 24.7, 0), v(0, 21.5, 0), (t) => liftWave(t, LIFT), 1.6);
+  const cable = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.06, 60, 6),
+    new THREE.MeshStandardMaterial({ map: threadTexture('#c8372d'), roughness: 0.8 }),
+  );
+  cable.position.set(-38, 22, 0);
+  b.add(cable);
+  b.collectible(-38, 26, 2.2);
+
+  // 5. Sopra la testa e sul braccio (quota 48.5, x da -30 a 26).
+  b.thimble(-32.8, 0, 45, 46.8, 1.1);
+  b.checkpoint(-27, 48.5, 0);
+  b.uprightPin(-18, 48.5, 2.6);
+  b.uprightPin(-18, 48.5, -2.6);
+  b.uprightPin(-10, 48.5, 0);
+  b.uprightPin(-2, 48.5, 3.2);
+  b.uprightPin(-2, 48.5, -3.2);
+  b.collectible(-22, 49.8, 0);
+  b.collectible(-14, 49.8, 0);
+  b.collectible(-6, 49.8, 3);
+  b.collectible(-6, 49.8, -3);
+
+  // 6. Gradini di ditali fino al rocchetto sulla macchina, e il ditale d'oro in cima.
+  b.thimble(2, 0, 48.5, 50.4, 1.1);
+  b.thimble(5.4, 0, 48.5, 52.3, 1.1);
+  b.thimble(8.8, 0, 48.5, 54.2, 1.1);
+  b.collectible(5.4, 53.6, 0);
+  b.goal(14, 56.2, 0);
+}
+
+function stiro(b: Builder): void {
+  b.backdrop(
+    { minX: -22, maxX: 22, minZ: -182, maxZ: 8 },
+    [[-14, 4], [13, -2], [-12, -40], [12, -58], [-13, -100], [14, -110], [-12, -145], [13, -165]],
+  );
+  b.sewingMachine(v(48, TABLE_Y, -70), -Math.PI / 2, false);
+  b.level.spawn.set(0, -1.6, 0);
+  b.level.startYaw = 0; // si guarda verso -z
+
+  // 1. Il cesto dei gomitoli: tondi, ci si sta in piedi solo in cima. Poggiano sul fondo del cesto,
+  // abbastanza largo da contenerli; tra un gomitolo e l'altro si cade.
+  b.spool(0, 0, -3, 2.5);
+  b.basket(0.3, -14.3, 10.4, -4.5);
+  b.yarnBall(0, -7.2, -3.4, 2.3);
+  b.yarnBall(2.2, -12, -3, 2.5);
+  b.yarnBall(-1.6, -16.6, -2.8, 2.6);
+  b.yarnBall(1, -21.4, -2.6, 2.7);
+  b.collectible(0, -2.6, -7.2);
+  b.collectible(1.1, -1, -9.6);
+  b.collectible(-1.6, -1.8, -16.6);
+  b.collectible(1, -1.6, -21.4);
+
+  // 2. La spugna rilancia fin sopra l'asse da stiro.
+  b.sponge(0, -27.6, -1.2, 2.2, 21);
+  b.collectible(0, 4, -27.6);
+
+  // 3. L'asse da stiro, con il ferro caldo che va e viene: ci si sale sopra, davanti scotta.
+  b.ironingBoard(0, -31.5, -74, 2.5, 4);
+  b.checkpoint(1.5, 4, -32.6);
+  b.collectible(0, 5.2, -33.5);
+  b.iron(v(0, 4, -52), v(0, 0, 13), 0.7, Math.PI / 2);
+  for (const z of [-45, -55, -62]) b.collectible(0, 7.3, z);
+  b.collectible(0, 5.2, -72);
+
+  // 4. La caldaia: il vapore spinge in su e tiene sospesi in cima.
+  b.steamer(0, -80, 0, 20);
+  b.collectible(0, 8, -80);
+  b.collectible(0, 14, -80);
+
+  // 5. Il filo del bucato: le mollette sono gli agganci del filo di Spool.
+  b.clothesline([v(0, 28, -82), v(0, 27.4, -85), v(0, 25.2, -94), v(0, 23.6, -103), v(0, 23.6, -110.5), v(0, 28, -124)], 7);
+  b.anchor(v(0, 26, -85), 'molletta');
+  b.collectible(0, 18.6, -85);
+  // Pila di asciugamani a metà strada.
+  b.fabricPile(-2.8, 2.8, -98, -91.5, TABLE_Y, 15 - TABLE_Y);
+  b.checkpoint(1.6, 15, -94);
+  b.collectible(0, 16, -95);
+  b.anchor(v(0, 22.2, -103), 'molletta');
+  b.anchor(v(0, 22.2, -110.5), 'molletta');
+  b.collectible(0, 17, -103);
+  b.collectible(0, 19.6, -110.5);
+  b.hangingCloth(v(0, 25, -89), 3, 3.5, '#e58fb0');
+  b.hangingCloth(v(0, 25.4, -119), 3.4, 4, '#7fa58a');
+
+  // 6. L'ultima pila di asciugamani: si riparte da qui.
+  b.fabricPile(-2.8, 2.8, -122, -114, TABLE_Y, 13.6 - TABLE_Y);
+  b.collectible(0, 15.2, -115.6);
+  b.checkpoint(1.6, 13.6, -117);
+  b.collectible(0, 15.2, -120.5);
+
+  // 7. La staffetta dei ferri: un secondo asse con due ferri in fase opposta. Quando il primo arriva in
+  // fondo, il secondo è all'inizio della sua corsa, a un passo: si salta oltre il manico dall'uno all'altro.
+  // Il ponte del ferro (12 + 1,75) è alla quota della pila (13,6): dalla pila ci si sale quasi in piano.
+  b.ironingBoard(0, -123, -177, 2.5, 12);
+  b.iron(v(0, 12, -135), v(0, 0, 9), 0.75, Math.PI / 2); // da -126 a -144
+  b.iron(v(0, 12, -160), v(0, 0, 9), 0.75, -Math.PI / 2); // da -151 a -169, al contrario
+  // Sul primo ferro i bottoni stanno di lato: indicano la corsia accanto al manico, da cui si passa al secondo.
+  b.collectible(1.6, 15.3, -133);
+  b.collectible(1.6, 15.3, -140);
+  b.collectible(0, 17, -148);
+  b.collectible(0, 15.3, -156);
+  b.collectible(0, 15.3, -164);
+
+  // 8. In fondo all'asse, oltre la corsa del secondo ferro, il ditale d'oro.
+  b.goal(0, 12, -175.5);
+}
+
+export interface LevelDef {
+  name: string;
+  build(b: Builder): void;
+}
+
+export const LEVELS: LevelDef[] = [
+  { name: 'La sartoria', build: sartoria },
+  { name: 'La macchina da cucire', build: macchina },
+  { name: "L'asse da stiro", build: stiro },
+];
+
+export function buildLevel(index: number, R: Rapier, world: RAPIER.World, scene: THREE.Scene, props: Props): Level {
+  const b = new Builder(R, world, scene, props);
+  LEVELS[index]!.build(b);
+  return b.level;
+}

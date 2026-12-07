@@ -1,0 +1,159 @@
+:root {
+  --carta: #fff4e3;
+  --inchiostro: #3b2418;
+  --rosso: #c8372d;
+  --oro: #e0a82e;
+  font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif;
+  color: var(--inchiostro);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #e9c79a;
+}
+
+#scena {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  font-weight: 800;
+  font-size: 22px;
+  color: var(--carta);
+  text-shadow: 0 2px 0 rgb(59 36 24 / 0.55);
+}
+
+.hud-bottoni, .hud-tempo {
+  position: absolute;
+  top: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgb(59 36 24 / 0.35);
+}
+.hud-bottoni { left: 20px; }
+.hud-tempo { right: 20px; font-variant-numeric: tabular-nums; }
+
+.icona-bottone {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 38% 38%, var(--inchiostro) 2px, transparent 2.5px),
+    radial-gradient(circle at 62% 38%, var(--inchiostro) 2px, transparent 2.5px),
+    radial-gradient(circle at 38% 62%, var(--inchiostro) 2px, transparent 2.5px),
+    radial-gradient(circle at 62% 62%, var(--inchiostro) 2px, transparent 2.5px),
+    var(--oro);
+  box-shadow: inset 0 0 0 3px rgb(0 0 0 / 0.15);
+}
+
+.hud-suggerimento {
+  position: absolute;
+  bottom: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: var(--rosso);
+  font-size: 18px;
+}
+
+.hud-avviso {
+  position: absolute;
+  top: 30%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 34px;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.hud-avviso.visibile { opacity: 1; }
+
+.schermata {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  background: rgb(255 244 227 / 0.82);
+  backdrop-filter: blur(6px);
+}
+.schermata[hidden], #hud[hidden], .hud-suggerimento[hidden] { display: none; }
+
+h1 {
+  margin: 0;
+  font-size: clamp(56px, 10vw, 110px);
+  color: var(--rosso);
+  letter-spacing: -0.02em;
+}
+h2 { margin: 0; font-size: 48px; color: var(--rosso); }
+
+.sottotitolo { margin: 0 0 8px; font-size: 20px; max-width: 32ch; }
+
+.bottone {
+  font: inherit;
+  font-size: 22px;
+  font-weight: 800;
+  padding: 14px 40px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--carta);
+  background: var(--rosso);
+  box-shadow: 0 5px 0 #8c2219;
+  cursor: pointer;
+  transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
+}
+.bottone:hover { transform: translateY(-2px); box-shadow: 0 7px 0 #8c2219; }
+.bottone:active { transform: translateY(3px); box-shadow: 0 2px 0 #8c2219; }
+.bottone:focus-visible { outline: 3px solid var(--oro); outline-offset: 4px; }
+
+.comandi {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px 16px;
+  margin: 12px 0 0;
+  font-size: 15px;
+  text-align: left;
+}
+.comandi dt { font-weight: 800; text-align: right; }
+.comandi dd { margin: 0; }
+
+.record { margin: 0; font-size: 15px; opacity: 0.8; min-height: 1em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bottone, .hud-avviso { transition: none; }
+}
+
+.bottone:disabled { opacity: 0.6; cursor: progress; transform: none; }
+
+.bottone.secondario {
+  color: var(--rosso);
+  background: var(--carta);
+  box-shadow: 0 5px 0 #c9a37c;
+}
+.bottone.secondario:hover { box-shadow: 0 7px 0 #c9a37c; }
+.bottone.secondario:active { box-shadow: 0 2px 0 #c9a37c; }
+.bottone.piccolo { font-size: 16px; padding: 10px 24px; }
+
+.livelli { display: flex; flex-direction: column; gap: 12px; width: min(420px, 100%); }
+.livello { display: flex; flex-direction: column; gap: 2px; padding: 12px 28px; }
+.livello small { font-size: 14px; font-weight: 600; opacity: 0.85; min-height: 1em; }
+.livello:disabled { cursor: not-allowed; background: #9b8a78; box-shadow: 0 5px 0 #6f6152; }
+
+.azioni { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.azioni .bottone[hidden] { display: none; }
