@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d';
 import { restyle, type Props } from './props';
+import { mergeStatic } from './merge';
 import {
   fabricTexture,
   puffTexture,
@@ -191,6 +192,29 @@ export class Builder {
       });
     }
     this.scene.add(mesh);
+  }
+
+  /**
+   * Da chiamare a livello finito: unisce gli oggetti fermi per disegnarli con meno chiamate (`src/merge.ts`).
+   * Restano separati quelli che il gioco muove, gira, schiaccia, ricolora o fa scorrere: se si aggiunge un
+   * pezzo animato fuori da questi elenchi del livello, va aggiunto qui.
+   */
+  mergeStatic(): { before: number; after: number } {
+    const l = this.level;
+    const keep = new Set<THREE.Object3D>([
+      ...l.movers.map((m) => m.mesh),
+      ...l.irons.map((i) => i.mover.mesh),
+      ...l.rotators.map((r) => r.mesh),
+      ...l.needles.map((n) => n.mesh),
+      ...l.bouncers.map((b) => b.mesh),
+      ...l.collectibles.map((c) => c.mesh),
+      ...l.anchors.map((a) => a.ring),
+      ...l.steams.flatMap((s) => s.puffs),
+      l.goal.mesh,
+    ]);
+    const keepMaterials = new Set<THREE.Material>([...l.checkpoints.map((c) => c.metal), ...l.anchors.map((a) => a.head)]);
+    const keepTextures = new Set<THREE.Texture>(l.conveyors.map((c) => c.texture));
+    return mergeStatic(this.scene, keep, keepMaterials, keepTextures);
   }
 
   private nextThread(): string {

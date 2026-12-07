@@ -26,7 +26,7 @@ L'immagine di concept (fatta con Gemini) è `docs/concept-v1.png`; lo stack è d
 ```bash
 npm install
 npm run dev          # Vite su http://localhost:5173 (nella sessione originale: porta 5179)
-npm test             # Vitest: logica pura (movimento, pendolo, vapore, scia, salvataggio, impostazioni, risoluzione, ascensore) — 30 test
+npm test             # Vitest: logica pura (movimento, pendolo, vapore, scia, salvataggio, impostazioni, risoluzione, ascensore, unione degli oggetti) — 31 test
 npm run test:e2e     # Playwright: il bot gioca i 3 livelli in fila — webServer su porta 5180
 npm run build        # tsc --noEmit + vite build in dist/
 npm run models       # Blender headless: rigenera public/models/props.glb e i render in blender/renders/
@@ -71,6 +71,9 @@ Stato alla consegna: unit test, e2e e build passano. Il bot finisce tutti i live
 - `src/logic/settings.ts` — impostazioni grafiche (sfocatura sì/no), chiave `rocchetto.impostazioni.v1`.
 - `src/logic/resolution.ts` — risoluzione dinamica: sceglie il pixel ratio dalla durata media dei frame
   (in `main.ts` riceve la durata grezza, non il `dt` limitato a 0,1 s, per riconoscere gli intoppi).
+- `src/merge.ts` — a livello costruito (`Builder.mergeStatic`, chiamato da `buildLevel`) unisce gli oggetti fermi
+  con materiali uguali: da 300–400 a 150–190 chiamate di disegno. **Un pezzo nuovo che si muove o cambia colore
+  va aggiunto agli elenchi di `mergeStatic`** (o a quelli del livello che già legge), altrimenti resta fermo.
 - `src/props.ts` / `src/textures.ts` — carica il GLB e dà le texture disegnate su canvas ai materiali con
   nome noto (`legno`, `filo`, `ditale`, `tessuto`); `restyle` clona e modifica un materiale per oggetto.
 - `src/hud.ts`, `index.html`, `src/style.css` — HUD, menu dei livelli (bloccati visibili ma disattivi),

@@ -267,5 +267,6 @@ export const LEVELS: LevelDef[] = [
 export function buildLevel(index: number, R: Rapier, world: RAPIER.World, scene: THREE.Scene, props: Props): Level {
   const b = new Builder(R, world, scene, props);
   LEVELS[index]!.build(b);
+  b.mergeStatic();
   return b.level;
 }

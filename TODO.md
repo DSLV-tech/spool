@@ -77,6 +77,20 @@ Prima: JS 5,0 MB (1,83 MB gzip), di cui l'86% era Rapier "compat" con il WASM de
 
 Rimisurato con `npm run build` il 7/12/2026.
 
+## Prestazioni su telefono
+
+Misurato in emulazione (Chrome con schermo 390×844 a 3×, CPU rallentata; la GPU resta quella del Mac):
+il limite è il processore, non la grafica. Con la CPU ÷4 la risoluzione dinamica scende a 0,75× e gli fps
+non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di disegno per frame.
+
+- [x] Oggetti fermi uniti a livello costruito (`src/merge.ts`, `Builder.mergeStatic`): un disegno per gruppo di
+      materiali uguali; la ripetizione delle texture passa nelle UV. Restano separati i pezzi che il gioco
+      muove o ricolora. Chiamate per frame: livello 1 da 404 a 173, livello 2 da 315 a 150, livello 3 da 331
+      a 193. Telefono con CPU ÷4: da ~20 a ~30–35 fps; CPU ÷6: da 9 a ~15. Desktop invariato.
+- [ ] Comandi touch (oggi su telefono il gioco parte ma Spool non si muove)
+- [ ] Inquadratura in verticale: la camera vede poco ai lati
+- [ ] Ancora da ridurre, se serve: i bottoni da raccogliere (uno per disegno, più l'ombra) e la passata delle ombre
+
 ## Gioco
 
 - [ ] Provare a mano i tre livelli con tastiera e mouse (mai fatto) e tarare difficoltà e tempi
