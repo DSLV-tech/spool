@@ -32,6 +32,9 @@ npm run build        # tsc --noEmit + vite build in dist/
 npm run models       # Blender headless: rigenera public/models/props.glb e i render in blender/renders/
 ```
 
+Online su https://dslv-tech.github.io/spool/ (repository `DSLV-tech/spool`): `.github/workflows/pages.yml` lancia test e
+build e pubblica a ogni push su `main`.
+
 Stato alla consegna: unit test, e2e e build passano. Il bot finisce tutti i livelli con tutti i bottoni e
 0 cadute (livello 1: 23/23 in 39 s; livello 2: 21/21 in 58 s; livello 3: 23/23 in 42 s).
 **Mai provato a mano con tastiera e mouse**: è la prima cosa da fare.
