@@ -97,6 +97,12 @@ Stato alla consegna: unit test, e2e e build passano. Il bot finisce tutti i live
   nome noto (`legno`, `filo`, `ditale`, `tessuto`); `restyle` clona e modifica un materiale per oggetto.
 - `src/hud.ts`, `index.html`, `src/style.css` — HUD, menu dei livelli (bloccati visibili ma disattivi),
   pausa, schermata di vittoria con "Livello successivo".
+  Stile "sartoria": cartellini crema con impuntura tratteggiata, metro a nastro, schede dei livelli con miniatura.
+- `src/art.ts` + `src/img/` — illustrazioni del menu fatte con Gemini (titolo, una per livello, vittoria). Vite
+  include solo i file presenti (`import.meta.glob`): se ne manca uno il menu ripiega sui colori, senza 404
+  (che farebbero fallire l'e2e). Originali in `art/gemini/` (fuori da git). Generate dal Gemini web via
+  Chrome; in alternativa `npm run immagini` (`scripts/immagini.mjs`, serve `GEMINI_API_KEY`) con gli stessi prompt.
+  `vittoria.jpg` è ritagliata dentro la cornice di legno che Gemini aveva disegnato.
 - `blender/compress.mjs` — comprime il GLB con meshopt dopo l'export (parte di `npm run models`) e controlla
   che ingombri e UV non cambino. Per la quantizzazione `Props.get()` restituisce un gruppo con il nodo dentro:
   non azzerare la trasformazione del nodo.
