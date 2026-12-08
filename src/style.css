@@ -367,6 +367,9 @@ h2 { font-size: 52px; }
 .impostazioni .colore-filo { grid-column: 1 / -1; min-height: 40px; margin-top: 6px; }
 .impostazioni .bottone:disabled { opacity: 0.6; cursor: default; }
 
+/* I pannelli ricevono il focus all'apertura (vedi Hud.show) solo per far partire Tab da lì: niente contorno. */
+.titolo-pannello:focus, .cartellino:focus { outline: none; }
+
 /* ------------------------------------------------------------------ titolo */
 
 .schermata-titolo {

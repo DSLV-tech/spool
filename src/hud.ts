@@ -73,10 +73,10 @@ export class Hud {
     this.pause.hidden = screen !== 'pause';
     this.win.hidden = screen !== 'win';
     this.root.hidden = screen === 'title';
-    const firstLevel = this.levels.querySelector<HTMLButtonElement>('button:not(:disabled)');
-    const win = this.nextButton.hidden ? this.againButton : this.nextButton;
-    const focus = { title: firstLevel, pause: this.resumeButton, win, none: null }[screen];
-    focus?.focus();
+    // Il focus va al pannello della schermata, non a un pulsante: così Tab parte da lì, ma non compare l'anello
+    // del focus su un pulsante che nessuno ha scelto (con Esc la pausa si apre da tastiera, e l'anello si vedeva).
+    const panel = { title: '.titolo-pannello', pause: '.cartellino-pausa', win: '.cartellino-vittoria', none: null }[screen];
+    if (panel) document.querySelector<HTMLElement>(panel)?.focus({ preventScroll: true });
   }
 
   /** Riempie il menu dei livelli: quelli bloccati restano visibili ma non si possono scegliere. */

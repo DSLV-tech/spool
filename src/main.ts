@@ -653,6 +653,8 @@ async function main(): Promise<void> {
   });
   addEventListener('keydown', (e) => {
     if (e.code === 'Escape' && mode === 'playing' && !document.pointerLockElement) setMode('paused');
+    // In pausa Invio riprende, anche senza aver scelto Riprendi con Tab (il focus sta sul cartellino).
+    else if (e.code === 'Enter' && mode === 'paused' && !(document.activeElement instanceof HTMLButtonElement)) setMode('playing');
   });
   // Si misura il canvas, non la finestra: girando il telefono `resize` può arrivare prima che innerWidth e
   // innerHeight siano aggiornati (o non arrivare), e un canvas rimasto della misura vecchia lascia scoperto
