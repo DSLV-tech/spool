@@ -20,6 +20,8 @@ import { Dust } from './dust';
 import { PostFx } from './postfx';
 import { readSettings, writeSettings } from './logic/settings';
 import { DynamicResolution } from './logic/resolution';
+import { verticalFov } from './logic/touch';
+import { TouchControls } from './touch';
 
 const FIXED_DT = 1 / 60;
 const THREAD_RANGE = 10;
@@ -81,7 +83,7 @@ async function main(): Promise<void> {
   Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 170 });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
-  const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 700);
+  const camera = new THREE.PerspectiveCamera(verticalFov(innerWidth / innerHeight), innerWidth / innerHeight, 0.1, 700);
   const fx = new PostFx(renderer);
   let settings = readSettings(localStorage);
   fx.depthOfField = settings.depthOfField;
@@ -134,6 +136,10 @@ async function main(): Promise<void> {
 
   const hud = new Hud();
   const input = new Input(canvas);
+  // Passando dal tocco al mouse mentre si gioca, il prossimo clic sulla scena chiede di nuovo il puntatore.
+  const touch = new TouchControls(input, (on) => {
+    if (on && document.pointerLockElement) document.exitPointerLock();
+  });
   const sfx = new Sfx();
   const follow = new FollowCamera(camera, R);
 
@@ -220,7 +226,9 @@ async function main(): Promise<void> {
     mode = next;
     input.clearPressed();
     hud.show(next === 'playing' ? 'none' : next === 'paused' ? 'pause' : next === 'won' ? 'win' : 'title');
-    if (next === 'playing') {
+    touch.setActive(next === 'playing');
+    // Col tocco niente blocco del puntatore: non c'è un puntatore da bloccare, e la pausa ha il suo pulsante.
+    if (next === 'playing' && !touch.enabled) {
       void Promise.resolve(canvas.requestPointerLock()).catch(() => {});
     } else if (document.pointerLockElement) {
       document.exitPointerLock();
@@ -437,13 +445,19 @@ async function main(): Promise<void> {
       a.ring.scale.setScalar(1 + Math.sin(t * 6) * 0.08);
       a.head.emissive.set(show ? '#5a1410' : '#000000');
     }
+    const canThread = !!near && near.pos.y > pos.y;
+    touch.setThreadReady(mode === 'playing' && (!!swing || canThread));
     hud.setHint(
       mode !== 'playing'
         ? null
         : swing
-          ? 'Spazio · salta via   ·   E · stacca il filo'
-          : near && near.pos.y > pos.y
-            ? 'E · lancia il filo'
+          ? touch.enabled
+            ? 'Salta · via   ·   Filo · stacca'
+            : 'Spazio · salta via   ·   E · stacca il filo'
+          : canThread
+            ? touch.enabled
+              ? 'Filo · lancia il filo'
+              : 'E · lancia il filo'
             : null,
     );
 
@@ -475,7 +489,14 @@ async function main(): Promise<void> {
   hud.setBlur(settings.depthOfField);
   for (const button of hud.blurButtons) button.addEventListener('click', () => setBlur(!settings.depthOfField));
   canvas.addEventListener('click', () => {
-    if (mode === 'playing' && !document.pointerLockElement) void Promise.resolve(canvas.requestPointerLock()).catch(() => {});
+    if (mode === 'playing' && !touch.enabled && !document.pointerLockElement) {
+      void Promise.resolve(canvas.requestPointerLock()).catch(() => {});
+    }
+  });
+  // Pagina nascosta (altra app, schermo spento): in pausa. Col mouse lo fa già l'uscita dal blocco del
+  // puntatore; col tocco no.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && mode === 'playing') setMode('paused');
   });
   document.addEventListener('pointerlockchange', () => {
     if (!document.pointerLockElement && mode === 'playing') setMode('paused');
@@ -488,6 +509,7 @@ async function main(): Promise<void> {
   });
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
+    camera.fov = verticalFov(camera.aspect);
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
     fx.setSize(innerWidth, innerHeight);

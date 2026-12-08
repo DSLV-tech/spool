@@ -27,6 +27,9 @@ WASD o frecce per muoversi, mouse per la camera, Spazio per saltare, Maiusc per 
 E o clic per lanciare e staccare il filo, R per tornare all'ultimo ditale.
 Gamepad: levetta sinistra, A salta, X filo, RT corri, Start pausa.
 
+Telefono e tablet: pollice a sinistra per la levetta (fino al bordo si corre), dito a destra per la camera,
+pulsanti Salta e Filo in basso a destra, ↺ (ultimo ditale) e pausa in alto.
+
 ## Com'è fatto
 
 - `src/logic/` è logica pura senza three.js: movimento (coyote time, salto memorizzato, salto variabile),

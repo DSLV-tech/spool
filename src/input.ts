@@ -19,7 +19,7 @@ const DEADZONE = 0.18;
 const dz = (v: number) => (Math.abs(v) < DEADZONE ? 0 : v);
 
 /**
- * Tastiera, mouse e gamepad in un solo posto. Le pressioni restano in coda finché il passo fisso
+ * Tastiera, mouse, gamepad e comandi touch (`src/touch.ts` li scrive qui) in un solo posto. Le pressioni restano in coda finché il passo fisso
  * del gioco non le consuma, così un tasto premuto tra due passi non va perso.
  */
 export class Input {
@@ -32,6 +32,11 @@ export class Input {
   private padRun = false;
   private mouseDX = 0;
   private mouseDY = 0;
+  private touchMove = { x: 0, y: 0 };
+  private touchRun = false;
+  private touchJump = false;
+  private touchLookX = 0;
+  private touchLookY = 0;
 
   constructor(private readonly lockTarget: HTMLElement) {
     addEventListener('keydown', (e) => {
@@ -76,8 +81,8 @@ export class Input {
   /** Direzione voluta: x a destra, y in avanti, lunghezza al massimo 1. */
   move(): { x: number; y: number } {
     const k = (code: string) => (this.keys.has(code) ? 1 : 0);
-    let x = k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft') + this.padMove.x;
-    let y = k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown') + this.padMove.y;
+    let x = k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft') + this.padMove.x + this.touchMove.x;
+    let y = k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown') + this.padMove.y + this.touchMove.y;
     const l = Math.hypot(x, y);
     if (l > 1) {
       x /= l;
@@ -87,11 +92,11 @@ export class Input {
   }
 
   jumpHeld(): boolean {
-    return this.keys.has('Space') || this.padJump;
+    return this.keys.has('Space') || this.padJump || this.touchJump;
   }
 
   runHeld(): boolean {
-    return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.padRun;
+    return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.padRun || this.touchRun;
   }
 
   consume(action: Action): boolean {
@@ -103,17 +108,42 @@ export class Input {
     this.pressed.add(action);
   }
 
+  /** Levetta virtuale: direzione (x a destra, y in avanti) e se è spinta fino al bordo. */
+  setTouchMove(x: number, y: number, run: boolean): void {
+    this.touchMove = { x, y };
+    this.touchRun = run;
+  }
+
+  /** Pulsante touch del salto tenuto premuto (il salto è più alto finché lo si tiene). */
+  setTouchJump(held: boolean): void {
+    this.touchJump = held;
+  }
+
+  /** Trascinamento della camera col dito, in radianti. */
+  addTouchLook(x: number, y: number): void {
+    this.touchLookX += x;
+    this.touchLookY += y;
+  }
+
+  /** Lascia tutti i comandi touch, per esempio quando il gioco va in pausa con un dito ancora giù. */
+  releaseTouch(): void {
+    this.setTouchMove(0, 0, false);
+    this.touchJump = false;
+    this.touchLookX = this.touchLookY = 0;
+  }
+
   clearPressed(): void {
     this.pressed.clear();
   }
 
-  /** Spostamento della camera dall'ultimo frame: mouse in pixel, levetta destra già scalata. */
+  /** Spostamento della camera dall'ultimo frame: mouse in pixel, levetta destra e dito già scalati. */
   takeLook(dt: number): { x: number; y: number } {
     const look = {
-      x: this.mouseDX * 0.0025 + this.padLook.x * 2.6 * dt,
-      y: this.mouseDY * 0.0025 + this.padLook.y * 1.8 * dt,
+      x: this.mouseDX * 0.0025 + this.padLook.x * 2.6 * dt + this.touchLookX,
+      y: this.mouseDY * 0.0025 + this.padLook.y * 1.8 * dt + this.touchLookY,
     };
     this.mouseDX = this.mouseDY = 0;
+    this.touchLookX = this.touchLookY = 0;
     return look;
   }
 }

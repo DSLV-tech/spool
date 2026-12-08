@@ -87,8 +87,13 @@ non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di dis
       materiali uguali; la ripetizione delle texture passa nelle UV. Restano separati i pezzi che il gioco
       muove o ricolora. Chiamate per frame: livello 1 da 404 a 173, livello 2 da 315 a 150, livello 3 da 331
       a 193. Telefono con CPU ÷4: da ~20 a ~30–35 fps; CPU ÷6: da 9 a ~15. Desktop invariato.
-- [ ] Comandi touch (oggi su telefono il gioco parte ma Spool non si muove)
-- [ ] Inquadratura in verticale: la camera vede poco ai lati
+- [x] Comandi touch (`src/touch.ts`): levetta che nasce dove si appoggia il pollice a sinistra (al bordo si corre),
+      camera col dito a destra, Salta (tenuto: più in alto) e Filo (si accende vicino a uno spillo) in basso a
+      destra, ↺ e Pausa sotto il tempo. Il modo touch si accende al primo tocco e si spegne al primo clic del mouse;
+      niente blocco del puntatore, pausa anche quando la pagina va in secondo piano. Provato con tocchi emulati
+      (CDP) su 390×844: camminata, corsa (9 m/s al bordo), salto con levetta tenuta, camera, filo, pausa.
+      **Mai provato su un telefono vero.**
+- [x] Inquadratura in verticale: il campo visivo si allarga finché si vedono almeno 62° in orizzontale (max 90°)
 - [ ] Ancora da ridurre, se serve: i bottoni da raccogliere (uno per disegno, più l'ombra) e la passata delle ombre
 
 ## Gioco

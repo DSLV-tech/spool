@@ -26,7 +26,7 @@ L'immagine di concept (fatta con Gemini) è `docs/concept-v1.png`; lo stack è d
 ```bash
 npm install
 npm run dev          # Vite su http://localhost:5173 (nella sessione originale: porta 5179)
-npm test             # Vitest: logica pura (movimento, pendolo, vapore, scia, salvataggio, impostazioni, risoluzione, ascensore, unione degli oggetti) — 31 test
+npm test             # Vitest: logica pura (movimento, pendolo, vapore, scia, salvataggio, impostazioni, risoluzione, ascensore, unione degli oggetti, levetta) — 33 test
 npm run test:e2e     # Playwright: il bot gioca i 3 livelli in fila — webServer su porta 5180
 npm run build        # tsc --noEmit + vite build in dist/
 npm run models       # Blender headless: rigenera public/models/props.glb e i render in blender/renders/
@@ -74,6 +74,9 @@ Stato alla consegna: unit test, e2e e build passano. Il bot finisce tutti i live
 - `src/merge.ts` — a livello costruito (`Builder.mergeStatic`, chiamato da `buildLevel`) unisce gli oggetti fermi
   con materiali uguali: da 300–400 a 150–190 chiamate di disegno. **Un pezzo nuovo che si muove o cambia colore
   va aggiunto agli elenchi di `mergeStatic`** (o a quelli del livello che già legge), altrimenti resta fermo.
+- `src/touch.ts` — comandi per il tocco (markup in `index.html`, `#tocco`): scrivono in `Input` come tastiera e
+  gamepad. La classe `modo-tocco` sul documento sceglie comandi e guida; col tocco niente pointer lock.
+  Conti in `src/logic/touch.ts` (levetta, campo visivo in verticale).
 - `src/props.ts` / `src/textures.ts` — carica il GLB e dà le texture disegnate su canvas ai materiali con
   nome noto (`legno`, `filo`, `ditale`, `tessuto`); `restyle` clona e modifica un materiale per oggetto.
 - `src/hud.ts`, `index.html`, `src/style.css` — HUD, menu dei livelli (bloccati visibili ma disattivi),

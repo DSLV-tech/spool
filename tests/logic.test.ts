@@ -9,6 +9,7 @@ import { len, sub, v3 } from '../src/logic/vec';
 import { defaultSettings, readSettings, writeSettings } from '../src/logic/settings';
 import { DynamicResolution } from '../src/logic/resolution';
 import { liftPeriod, liftWave } from '../src/logic/lift';
+import { stickVector, verticalFov } from '../src/logic/touch';
 
 const idle: MoveInput = { dirX: 0, dirZ: 0, run: false, jumpPressed: false, jumpHeld: false };
 const dt = 1 / 60;
@@ -258,5 +259,28 @@ describe('ascensore', () => {
 
   it('a metà salita è a metà strada', () => {
     expect(liftWave(3 + 2.25, k)).toBeCloseTo(0);
+  });
+});
+
+describe('comandi touch', () => {
+  it('la levetta: zona morta, spinta proporzionale, corsa solo al bordo, y in avanti verso l\'alto', () => {
+    expect(stickVector(5, 0, 56)).toEqual({ x: 0, y: 0, run: false });
+    const half = stickVector(0, -28, 56);
+    expect(half.x).toBeCloseTo(0);
+    expect(half.y).toBeGreaterThan(0.3);
+    expect(half.y).toBeLessThan(0.5);
+    expect(half.run).toBe(false);
+    const full = stickVector(200, 0, 56);
+    expect(full.x).toBeCloseTo(1);
+    expect(full.run).toBe(true);
+  });
+
+  it('il campo visivo si allarga solo in verticale, fino a un massimo', () => {
+    expect(verticalFov(16 / 9)).toBe(55);
+    expect(verticalFov(1)).toBeGreaterThan(55);
+    expect(verticalFov(390 / 844)).toBe(90);
+    // In verticale si vede più di prima ai lati.
+    const horizontal = (v: number, aspect: number) => (2 * Math.atan(Math.tan((v * Math.PI) / 360) * aspect) * 180) / Math.PI;
+    expect(horizontal(verticalFov(390 / 844), 390 / 844)).toBeGreaterThan(1.7 * horizontal(55, 390 / 844));
   });
 });

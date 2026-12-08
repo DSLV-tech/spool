@@ -42,8 +42,8 @@ html, body {
   border-radius: 999px;
   background: rgb(59 36 24 / 0.35);
 }
-.hud-bottoni { left: 20px; }
-.hud-tempo { right: 20px; font-variant-numeric: tabular-nums; }
+.hud-bottoni { left: max(20px, env(safe-area-inset-left)); top: max(20px, env(safe-area-inset-top)); }
+.hud-tempo { right: max(20px, env(safe-area-inset-right)); top: max(20px, env(safe-area-inset-top)); font-variant-numeric: tabular-nums; }
 
 .icona-bottone {
   width: 22px;
@@ -92,6 +92,9 @@ html, body {
   text-align: center;
   background: rgb(255 244 227 / 0.82);
   backdrop-filter: blur(6px);
+  /* Su un telefono in orizzontale il titolo non ci sta: si scorre, e "safe" non taglia la cima. */
+  overflow-y: auto;
+  justify-content: safe center;
 }
 .schermata[hidden], #hud[hidden], .hud-suggerimento[hidden] { display: none; }
 
@@ -157,3 +160,80 @@ h2 { margin: 0; font-size: 48px; color: var(--rosso); }
 
 .azioni { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .azioni .bottone[hidden] { display: none; }
+
+/* ------------------------------------------------------------------ comandi touch */
+
+/* Col dito niente zoom, selezione del testo o menu su pressione lunga sopra il gioco. */
+#scena, .tocco { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+
+/* La guida giusta nel titolo: tastiera e gamepad, oppure tocco. */
+.comandi-tocco { display: none; }
+html.modo-tocco .comandi-tocco { display: grid; }
+html.modo-tocco .comandi-tastiera { display: none; }
+
+.tocco { position: absolute; inset: 0; pointer-events: auto; }
+html:not(.modo-tocco) .tocco, .tocco[hidden] { display: none; }
+.zona-tocco { position: absolute; inset: 0; }
+
+.levetta {
+  position: absolute;
+  width: 112px;
+  height: 112px;
+  margin: -56px 0 0 -56px;
+  border-radius: 50%;
+  background: rgb(255 244 227 / 0.18);
+  border: 3px solid rgb(255 244 227 / 0.55);
+  pointer-events: none;
+}
+.levetta[hidden] { display: none; }
+.pomello {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  border-radius: 50%;
+  background: rgb(255 244 227 / 0.85);
+  box-shadow: 0 3px 0 rgb(59 36 24 / 0.35);
+}
+.levetta.corsa { border-color: var(--oro); }
+.levetta.corsa .pomello { background: var(--oro); }
+
+.tasto-tocco {
+  font: inherit;
+  font-weight: 800;
+  color: var(--carta);
+  border: 0;
+  border-radius: 50%;
+  background: rgb(59 36 24 / 0.45);
+  box-shadow: 0 4px 0 rgb(59 36 24 / 0.4);
+  text-shadow: none;
+  touch-action: none;
+}
+.tasto-tocco.premuto { transform: translateY(3px); box-shadow: 0 1px 0 rgb(59 36 24 / 0.4); }
+
+.tocco-azioni {
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+}
+.tocco-azioni .salta { width: 92px; height: 92px; font-size: 20px; background: rgb(200 55 45 / 0.8); box-shadow: 0 4px 0 #8c2219; }
+.tocco-azioni .filo { width: 68px; height: 68px; font-size: 17px; margin-bottom: 40px; }
+.tocco-azioni .filo.pronto { background: var(--oro); color: var(--inchiostro); box-shadow: 0 4px 0 #9c7218; }
+
+/* Sotto il tempo, a destra: in verticale in mezzo non c'è posto accanto ai contatori. */
+.tocco-alto {
+  position: absolute;
+  top: calc(max(20px, env(safe-area-inset-top)) + 58px);
+  right: max(20px, env(safe-area-inset-right));
+  display: flex;
+  gap: 10px;
+}
+.tasto-tocco.piccolo { width: 48px; height: 48px; font-size: 18px; }
+
+/* Col tocco il suggerimento sale sopra i pulsanti. */
+html.modo-tocco .hud-suggerimento { bottom: calc(150px + env(safe-area-inset-bottom)); }
