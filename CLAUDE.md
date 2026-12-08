@@ -98,6 +98,12 @@ Stato alla consegna: unit test, e2e e build passano. Il bot finisce tutti i live
 - `src/hud.ts`, `index.html`, `src/style.css` — HUD, menu dei livelli (bloccati visibili ma disattivi),
   pausa, schermata di vittoria con "Livello successivo".
   Stile "sartoria": cartellini crema con impuntura tratteggiata, metro a nastro, schede dei livelli con miniatura.
+- **Menu e HUD "da gioco"**: il titolo è il logo `src/img/logo.webp` (Gemini, fondo magenta scontornato).
+  I livelli sono cartellini di cartoncino appesi a uno spillo (`renderLevels` in `hud.ts`): oscillano al passaggio,
+  i bloccati hanno un bottone cucito e scuotono la testa. `src/cardthread.ts` disegna il filo che li lega e lo
+  tende a molla. L'HUD è una scatolina di latta (bottoni, `--pieno`) e un metro a nastro che scorre col tempo
+  (`--nastro`); gli avvisi sono un'etichetta che si srotola. `src/uisound.ts` dà un suono sintetizzato
+  (`Sfx.ui*`) a clic, interruttori, passaggi e livelli bloccati delle schermate.
 - `src/art.ts` + `src/img/` — illustrazioni del menu fatte con Gemini (titolo, una per livello, vittoria). Vite
   include solo i file presenti (`import.meta.glob`): se ne manca uno il menu ripiega sui colori, senza 404
   (che farebbero fallire l'e2e). Originali in `art/gemini/` (fuori da git). Generate dal Gemini web via

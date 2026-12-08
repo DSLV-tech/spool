@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Sfx } from './audio';
+import { wireUiSounds } from './uisound';
 import { FollowCamera } from './camera';
 import { formatTime, Hud } from './hud';
 import type { BotApi } from './dev/bot';
@@ -146,6 +147,7 @@ async function main(): Promise<void> {
     if (on && document.pointerLockElement) document.exitPointerLock();
   });
   const sfx = new Sfx();
+  wireUiSounds(sfx);
   const follow = new FollowCamera(camera, R);
 
   let mode: Mode = 'title';

@@ -64,48 +64,187 @@ kbd {
   color: var(--carta);
 }
 
-.hud-pillola {
+/* La scatolina di latta dei bottoni, in alto a sinistra. Il coperchio è socchiuso: dentro si vede il mucchio,
+   che sale con --pieno (0–1, da setButtons). Ogni bottone preso ci cade dentro e la latta sobbalza. */
+.hud-latta {
+  --pieno: 0;
   position: absolute;
-  top: max(20px, env(safe-area-inset-top));
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 18px 7px 8px;
-  border-radius: 999px;
-  background: rgb(59 36 24 / 0.55);
-  backdrop-filter: blur(8px);
-  outline: 2px dashed rgb(255 244 227 / 0.35);
-  outline-offset: -5px;
-  box-shadow: 0 6px 18px -6px rgb(0 0 0 / 0.35);
+  top: max(16px, env(safe-area-inset-top));
+  left: max(20px, env(safe-area-inset-left));
+  width: 132px;
+  height: 54px;
+  filter: drop-shadow(0 6px 6px rgb(0 0 0 / 0.35));
+}
+.latta-corpo {
+  position: absolute;
+  inset: 12px 0 0;
+  display: grid;
+  place-items: center;
+  border-radius: 8px 8px 12px 12px;
+  /* Latta stampata: fascia rossa con decoro a pois, bordi d'acciaio. */
+  background:
+    linear-gradient(90deg, rgb(255 255 255 / 0) 8%, rgb(255 255 255 / 0.35) 18%, rgb(255 255 255 / 0) 30%, rgb(0 0 0 / 0.12) 85%),
+    radial-gradient(circle, rgb(255 244 227 / 0.35) 1.6px, transparent 2px) 0 0 / 9px 9px,
+    linear-gradient(#a9b0b6 0 3px, var(--rosso) 3px calc(100% - 4px), #8d949a calc(100% - 4px));
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.25), inset 0 1px 0 rgb(255 255 255 / 0.5);
+}
+.latta-etichetta {
+  padding: 1px 12px;
+  border-radius: 50% / 45%;
+  font-size: 19px;
+  font-weight: 900;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 0 rgb(0 0 0 / 0.3);
+  color: var(--rosso-scuro);
+  background: radial-gradient(ellipse at 50% 30%, #fffaf0, var(--carta-scura));
+  box-shadow: 0 0 0 2px var(--oro), 0 1px 2px rgb(0 0 0 / 0.4);
 }
-.hud-bottoni { left: max(20px, env(safe-area-inset-left)); }
-.hud-tempo { right: max(20px, env(safe-area-inset-right)); }
-
-.icona-bottone, .icona-tempo {
-  width: 30px;
-  height: 30px;
+/* Il mucchio di bottoni sopra il bordo: sbuca dal coperchio quanto più è piena la latta. */
+.latta-dentro {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 40px;
+  height: calc(3px + var(--pieno) * 11px);
+  border-radius: 8px 8px 0 0;
+  background:
+    radial-gradient(circle at 12% 60%, var(--oro) 4px, transparent 4.5px),
+    radial-gradient(circle at 30% 30%, #3f6f8c 4px, transparent 4.5px),
+    radial-gradient(circle at 47% 70%, #f4e7d2 4px, transparent 4.5px),
+    radial-gradient(circle at 64% 35%, var(--verde) 4px, transparent 4.5px),
+    radial-gradient(circle at 82% 65%, #e0584a 4px, transparent 4.5px),
+    radial-gradient(circle at 95% 25%, var(--oro) 4px, transparent 4.5px),
+    #4a2c1c;
+  background-size: 100% 14px;
+  background-position: 0 0;
+  transition: height 0.3s ease-out;
+}
+.latta-coperchio {
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  top: 3px;
+  height: 11px;
+  border-radius: 5px;
+  /* Il coperchio è stampato come la latta: bordo d'acciaio e un filo di rosso in cima. */
+  background: linear-gradient(var(--rosso) 0 3px, #eef1f3 3px, #b7bec4 60%, #8d949a);
+  box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.3), 0 1px 2px rgb(0 0 0 / 0.35);
+  /* Socchiuso: incernierato a destra, alzato a sinistra. */
+  transform-origin: 100% 100%;
+  rotate: -7deg;
+}
+.latta-cade {
+  position: absolute;
+  left: calc(50% - 8px);
+  top: -6px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
-  flex: none;
-}
-.icona-bottone {
   background:
-    radial-gradient(circle at 40% 40%, var(--inchiostro) 2px, transparent 2.6px),
-    radial-gradient(circle at 60% 40%, var(--inchiostro) 2px, transparent 2.6px),
-    radial-gradient(circle at 40% 60%, var(--inchiostro) 2px, transparent 2.6px),
-    radial-gradient(circle at 60% 60%, var(--inchiostro) 2px, transparent 2.6px),
-    radial-gradient(circle, transparent 9px, rgb(0 0 0 / 0.14) 9.5px 10.5px, transparent 11px),
+    radial-gradient(circle at 40% 40%, var(--inchiostro) 1.2px, transparent 1.6px),
+    radial-gradient(circle at 60% 40%, var(--inchiostro) 1.2px, transparent 1.6px),
+    radial-gradient(circle at 40% 60%, var(--inchiostro) 1.2px, transparent 1.6px),
+    radial-gradient(circle at 60% 60%, var(--inchiostro) 1.2px, transparent 1.6px),
     var(--oro);
-  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.18);
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.2);
+  opacity: 0;
 }
-/* Il tempo: il ditale visto dall'alto, con i puntini della zigrinatura. */
-.icona-tempo {
+.hud-latta.preso .latta-cade { animation: cade 0.45s cubic-bezier(0.5, 0, 0.9, 0.6); }
+.hud-latta.preso .latta-corpo, .hud-latta.preso .latta-coperchio { animation: sobbalza 0.35s 0.3s ease-out; }
+@keyframes cade {
+  0% { opacity: 1; translate: -14px -26px; rotate: -120deg; }
+  80% { opacity: 1; }
+  100% { opacity: 0; translate: 0 14px; rotate: 0deg; }
+}
+@keyframes sobbalza {
+  30% { translate: 0 3px; scale: 1.04 0.94; }
+  60% { translate: 0 -2px; scale: 0.98 1.03; }
+}
+
+/* Il metro a nastro, in alto a destra: il nastro esce dalla cassa e scorre col tempo (--nastro, da setTime). */
+.hud-metro {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(20px, env(safe-area-inset-right));
+  width: 230px;
+  height: 54px;
+  filter: drop-shadow(0 6px 6px rgb(0 0 0 / 0.35));
+}
+.metro-nastro {
+  position: absolute;
+  left: 0;
+  right: 26px;
+  top: 14px;
+  height: 32px;
+  border-radius: 2px 0 0 2px;
   background:
-    radial-gradient(circle, transparent 5px, var(--carta) 5.5px 7px, transparent 7.5px),
-    repeating-conic-gradient(rgb(59 36 24 / 0.35) 0 6deg, transparent 6deg 30deg),
-    #d8d2c8;
-  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.2);
+    linear-gradient(rgb(255 255 255 / 0.35), transparent 30%, transparent 80%, rgb(0 0 0 / 0.15)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='32'%3E%3Cpath d='M0.5 0v13M6.5 0v5M12.5 0v8M18.5 0v5M24.5 0v13M30.5 0v5M36.5 0v8M42.5 0v5M48.5 0v13M54.5 0v5M60.5 0v8M66.5 0v5M72.5 0v13M78.5 0v5M84.5 0v8M90.5 0v5M96.5 0v13M102.5 0v5M108.5 0v8M114.5 0v5M120.5 0v13M126.5 0v5M132.5 0v8M138.5 0v5M144.5 0v13M150.5 0v5M156.5 0v8M162.5 0v5M168.5 0v13M174.5 0v5M180.5 0v8M186.5 0v5M192.5 0v13M198.5 0v5M204.5 0v8M210.5 0v5M216.5 0v13M222.5 0v5M228.5 0v8M234.5 0v5' stroke='%233b2418' stroke-opacity='.8' stroke-width='1'/%3E%3Cg font-family='Arial,Helvetica,sans-serif' font-size='11' font-weight='700' fill='%233b2418'%3E%3Ctext x='21' y='26' text-anchor='end'%3E1%3C/text%3E%3Ctext x='45' y='26' text-anchor='end'%3E2%3C/text%3E%3Ctext x='69' y='26' text-anchor='end'%3E3%3C/text%3E%3Ctext x='93' y='26' text-anchor='end'%3E4%3C/text%3E%3Ctext x='117' y='26' text-anchor='end'%3E5%3C/text%3E%3Ctext x='141' y='26' text-anchor='end'%3E6%3C/text%3E%3Ctext x='165' y='26' text-anchor='end'%3E7%3C/text%3E%3Ctext x='189' y='26' text-anchor='end'%3E8%3C/text%3E%3Ctext x='213' y='26' text-anchor='end'%3E9%3C/text%3E%3Ctext x='237' y='26' text-anchor='end'%3E10%3C/text%3E%3C/g%3E%3C/svg%3E") var(--nastro, 0px) 0 / 240px 32px repeat-x,
+    linear-gradient(#f2c84b, #e6b232);
+  box-shadow: inset 0 0 0 1px rgb(120 80 10 / 0.35);
+}
+/* Il gancetto di metallo in cima al nastro. */
+.metro-nastro::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: -2px;
+  width: 6px;
+  height: 36px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #7c848b, #e3e7ea 50%, #8d949a);
+}
+.metro-tempo {
+  position: absolute;
+  left: 44%;
+  top: 17px;
+  translate: -50% 0;
+  min-width: 64px;
+  padding: 0 8px;
+  border-radius: 4px;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--inchiostro);
+  background: rgb(255 250 240 / 0.92);
+  box-shadow: 0 0 0 2px var(--rosso), 0 2px 3px rgb(0 0 0 / 0.3);
+}
+/* La linea rossa di lettura, come la finestrella di un metro. */
+.metro-tempo::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--rosso);
+  opacity: 0.35;
+}
+.metro-cassa {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 50% 50%, #e3e7ea 0 5px, #7c848b 5.5px 7px, transparent 7.5px),
+    radial-gradient(circle at 50% 50%, transparent 15px, rgb(0 0 0 / 0.18) 15.5px 17px, transparent 17.5px),
+    radial-gradient(circle at 35% 25%, #e0584a, var(--rosso) 50%, var(--rosso-scuro));
+  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.25), inset 0 2px 0 rgb(255 255 255 / 0.35);
+}
+/* Il pulsante di blocco del nastro. */
+.metro-cassa::before {
+  content: '';
+  position: absolute;
+  left: 18px;
+  top: -4px;
+  width: 18px;
+  height: 7px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(#5a5f64, #2e3236);
 }
 
 .hud-suggerimento {
@@ -125,26 +264,38 @@ kbd {
 }
 .suggerimento-voce { display: inline-flex; align-items: center; gap: 8px; }
 
+/* Gli avvisi sono un'etichetta di stoffa tessuta che si srotola dal centro (clip-path), con le code
+   a coda di rondine dietro. */
 .hud-avviso {
   position: absolute;
   top: 28%;
   left: 50%;
   translate: -50% -50%;
-  padding: 10px 30px;
-  border-radius: 14px;
-  font-size: 38px;
-  color: var(--carta);
-  background: rgb(59 36 24 / 0.5);
-  backdrop-filter: blur(6px);
-  outline: 2px dashed rgb(255 244 227 / 0.4);
-  outline-offset: -6px;
+  padding: 8px 30px 10px;
+  font-size: 34px;
+  letter-spacing: 0.02em;
+  color: var(--rosso-scuro);
+  background:
+    repeating-linear-gradient(0deg, rgb(59 36 24 / 0.05) 0 1px, transparent 1px 3px),
+    linear-gradient(#fffaf0, var(--carta-scura));
+  box-shadow: inset 0 0 0 5px var(--carta), inset 0 0 0 7px var(--rosso), 0 10px 18px -6px rgb(0 0 0 / 0.5);
   white-space: nowrap;
-  opacity: 0;
-  scale: 0.9;
-  transition: opacity 0.25s, scale 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);
+  clip-path: inset(-20px 50% -20px 50%);
+  transition: clip-path 0.3s cubic-bezier(0.4, 0, 0.6, 1);
 }
+.hud-avviso::before, .hud-avviso::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 12px;
+  bottom: -10px;
+  width: 44px;
+  background: var(--rosso-scuro);
+}
+.hud-avviso::before { left: -30px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 14px 50%); }
+.hud-avviso::after { right: -30px; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%); }
 .hud-avviso:empty { display: none; }
-.hud-avviso.visibile { opacity: 1; scale: 1; }
+.hud-avviso.visibile { clip-path: inset(-20px -40px -20px -40px); transition-duration: 0.45s; transition-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1); }
 
 @keyframes sale { from { opacity: 0; translate: 0 8px; } }
 @keyframes entra { from { opacity: 0; translate: 0 18px; scale: 0.97; } }
@@ -250,58 +401,199 @@ h2 { font-size: 52px; }
   pointer-events: none;
 }
 .marchio { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-h1 {
-  position: relative;
-  font-size: clamp(64px, 9vw, 104px);
-  text-shadow: 0 4px 0 var(--rosso-scuro), 0 14px 22px rgb(140 34 25 / 0.3);
-  color: var(--rosso);
-}
-/* Il filo che si srotola sotto il nome. */
-h1::after {
-  content: '';
+/* Il logo è un'illustrazione (src/img/logo.webp, scontornata dal fondo magenta di Gemini). */
+h1.logo { margin: 0; line-height: 0; }
+h1.logo img {
   display: block;
-  height: 10px;
-  margin: 10px 8% 0;
-  background: radial-gradient(circle at 50% 0, transparent 5px, var(--rosso) 5.5px 7.5px, transparent 8px) 0 0 / 22px 10px repeat-x;
-  opacity: 0.85;
+  width: min(340px, 100%);
+  height: auto;
+  filter: drop-shadow(0 10px 14px rgb(59 36 24 / 0.35));
+  transform: rotate(-2deg);
 }
 .sottotitolo { margin: 0; font-size: 18px; font-weight: 600; max-width: 30ch; color: var(--inchiostro-tenue); }
 
-.livelli { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.livelli { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 10px; width: 100%; }
+
+/* Il filo tra i cartellini (src/cardthread.ts): dietro ai cartoncini, sporge ai lati. */
+.filo-cartellini {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 1.5px rgb(59 36 24 / 0.35));
+}
+.filo-cartellini path { fill: none; stroke-linecap: round; }
+.filo-cartellini .filo { stroke: #b3392b; stroke-width: 2.4; }
+.filo-cartellini .filo-lucido { stroke: #ffd9c8; stroke-opacity: 0.55; stroke-width: 1; stroke-dasharray: 2 3; }
+
+/* I livelli sono cartellini di cartoncino appesi a uno spillo. Il contenitore tiene lo spillo (fermo) e
+   l'ombra; il pulsante è il cartoncino, che ruota attorno all'occhiello (--perno). */
+.cartellino-livello {
+  z-index: 1;
+  --perno: 13px;
+  --spillo: var(--rosso);
+  position: relative;
+  filter: drop-shadow(0 6px 5px rgb(59 36 24 / 0.35));
+}
+.cartellino-livello.livello-2 { --spillo: var(--oro); }
+.cartellino-livello.livello-3 { --spillo: #3f6f8c; }
 
 .scheda-livello {
+  position: relative;
   display: flex;
   align-items: stretch;
   gap: 14px;
   width: 100%;
-  padding: 8px;
+  padding: 22px 14px 12px;
   border: 0;
-  border-radius: 18px;
   font: inherit;
   text-align: left;
   color: var(--inchiostro);
-  background: #fff;
-  box-shadow: 0 5px 0 var(--carta-scura), 0 8px 20px -10px rgb(59 36 24 / 0.5);
+  /* Cartoncino: grana di carta (rumore SVG), luce dall'alto, spessore sul bordo basso. */
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .18 0 0 0 0 .08 0 0 0 .5 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .35' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .15 0 0 0 .35 -.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),
+    linear-gradient(rgb(255 255 255 / 0.25), transparent 40%),
+    #efdcb8;
+  box-shadow: inset 0 -3px 0 rgb(122 82 46 / 0.28), inset 0 2px 0 rgb(255 255 255 / 0.5);
+  /* Fustellato: angoli tagliati in tondo verso l'interno. */
+  --taglio: 11px;
+  mask:
+    radial-gradient(circle at 0 0, transparent var(--taglio), #000 calc(var(--taglio) + 0.5px)) 0 0 / 51% 51% no-repeat,
+    radial-gradient(circle at 100% 0, transparent var(--taglio), #000 calc(var(--taglio) + 0.5px)) 100% 0 / 51% 51% no-repeat,
+    radial-gradient(circle at 0 100%, transparent var(--taglio), #000 calc(var(--taglio) + 0.5px)) 0 100% / 51% 51% no-repeat,
+    radial-gradient(circle at 100% 100%, transparent var(--taglio), #000 calc(var(--taglio) + 0.5px)) 100% 100% / 51% 51% no-repeat;
   cursor: pointer;
-  transition: transform 0.15s ease-out, box-shadow 0.15s ease-out;
+  transform-origin: 50% var(--perno);
+  rotate: var(--inclina, 0deg);
+  transition: scale 0.12s ease-out, translate 0.12s ease-out;
 }
-.scheda-livello:not(:disabled):hover { transform: translateY(-3px); box-shadow: 0 8px 0 var(--carta-scura), 0 14px 26px -10px rgb(59 36 24 / 0.55); }
-.scheda-livello:not(:disabled):active { transform: translateY(3px); box-shadow: 0 2px 0 var(--carta-scura); }
-.scheda-livello:focus-visible { outline: 3px solid var(--oro); outline-offset: 3px; }
-.scheda-livello:disabled { cursor: not-allowed; background: rgb(255 255 255 / 0.55); box-shadow: 0 3px 0 var(--carta-scura); }
-.scheda-livello:disabled .scheda-arte { filter: grayscale(0.85) brightness(0.9); }
+/* La cucitura: punti di filo veri (tratti tondi in SVG, metà dentro il bordo) con un filo di ombra. */
+.scheda-livello::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Crect width='100%25' height='100%25' rx='5' fill='none' stroke='%23b3392b' stroke-width='5' stroke-dasharray='6 9' stroke-linecap='round'/%3E%3Crect width='100%25' height='100%25' rx='5' fill='none' stroke='%23ffd9c8' stroke-opacity='.45' stroke-width='1.6' stroke-dasharray='6 9' stroke-linecap='round'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 1px 0 rgb(59 36 24 / 0.4));
+  pointer-events: none;
+}
+/* L'occhiello d'ottone in cui passa lo spillo. */
+.scheda-livello::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--perno) - 9px);
+  left: calc(50% - 9px);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #3b2418 0 4px, transparent 4.5px),
+    radial-gradient(circle at 40% 35%, #f7dd8c, #c08d2a 55%, #7d5915 100%);
+  box-shadow: 0 1px 1px rgb(59 36 24 / 0.5);
+  pointer-events: none;
+}
+/* Lo spillo: capocchia di vetro colorata e gambo d'acciaio piantato nell'occhiello. Non si muove. */
+.scheda-spillo {
+  position: absolute;
+  z-index: 2;
+  top: var(--perno);
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.scheda-spillo::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  bottom: -1px;
+  width: 2px;
+  height: 15px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, #8d9399, #eef1f3 50%, #7a8087);
+  transform-origin: 50% 100%;
+  rotate: -38deg;
+}
+.scheda-spillo::after {
+  content: '';
+  position: absolute;
+  left: -15px;
+  top: -19px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.85) 0 1.5px, transparent 3px), var(--spillo);
+  box-shadow: inset -2px -2px 3px rgb(0 0 0 / 0.35), 1px 2px 2px rgb(59 36 24 / 0.45);
+}
+
+/* Al passaggio oscilla sullo spillo e si smorza; cliccato si schiaccia contro il pannello. */
+.scheda-livello.oscilla { animation: oscilla 1.3s ease-out; }
+@keyframes oscilla {
+  0% { rotate: var(--inclina, 0deg); }
+  14% { rotate: calc(var(--inclina, 0deg) + 5deg); }
+  36% { rotate: calc(var(--inclina, 0deg) - 3.5deg); }
+  56% { rotate: calc(var(--inclina, 0deg) + 2deg); }
+  76% { rotate: calc(var(--inclina, 0deg) - 0.8deg); }
+  100% { rotate: var(--inclina, 0deg); }
+}
+.scheda-livello:not(:disabled):active { scale: 0.97; translate: 0 2px; }
+.cartellino-livello.nega .scheda-livello { animation: nega 0.32s ease-out; }
+.cartellino-livello.nega .scheda-cucito { animation: tira 0.32s ease-out; }
+@keyframes nega {
+  20% { translate: -4px 0; }
+  45% { translate: 3px 0; }
+  70% { translate: -1.5px 0; }
+}
+@keyframes tira {
+  30% { scale: 1.15; rotate: 4deg; }
+  60% { scale: 0.95; rotate: 16deg; }
+}
+.scheda-livello:focus-visible { outline: 3px solid var(--oro); outline-offset: -6px; }
+.scheda-livello:disabled { cursor: not-allowed; }
 .scheda-livello:disabled .scheda-nome { color: var(--inchiostro-tenue); }
 
 .scheda-arte {
   position: relative;
   flex: none;
-  width: 116px;
+  width: 104px;
   aspect-ratio: 4 / 3;
   border-radius: 12px;
   background-size: cover;
   background-position: center;
-  box-shadow: inset 0 0 0 1px rgb(59 36 24 / 0.12);
+  box-shadow: inset 0 0 0 1px rgb(59 36 24 / 0.2), 0 1px 0 rgb(255 255 255 / 0.5);
   overflow: hidden;
+  isolation: isolate;
+}
+.scheda-livello:disabled .scheda-arte::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(120 110 100 / 0.9);
+  mix-blend-mode: saturation;
+}
+/* Il bottone cucito sopra il livello bloccato: quattro fori e il filo incrociato. */
+.scheda-cucito {
+  position: absolute;
+  top: calc(50% - 19px);
+  left: calc(50% - 19px);
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background:
+    linear-gradient(45deg, transparent 44%, #f4e7d2 44% 56%, transparent 56%) 50% 50% / 15px 15px no-repeat,
+    linear-gradient(-45deg, transparent 44%, #f4e7d2 44% 56%, transparent 56%) 50% 50% / 15px 15px no-repeat,
+    radial-gradient(circle at 37% 37%, #4a1712 2.3px, transparent 2.8px),
+    radial-gradient(circle at 63% 37%, #4a1712 2.3px, transparent 2.8px),
+    radial-gradient(circle at 37% 63%, #4a1712 2.3px, transparent 2.8px),
+    radial-gradient(circle at 63% 63%, #4a1712 2.3px, transparent 2.8px),
+    radial-gradient(circle, transparent 12px, rgb(0 0 0 / 0.2) 12.5px 14px, transparent 14.5px),
+    radial-gradient(circle at 35% 30%, #e0584a, var(--rosso) 55%, var(--rosso-scuro));
+  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.2), 0 3px 4px rgb(0 0 0 / 0.45);
+  rotate: 12deg;
 }
 /* Senza illustrazione: un colore per livello con la trama della stoffa. */
 .livello-1 .scheda-arte { background-color: #c8693d; }
@@ -330,7 +622,7 @@ h1::after {
 .scheda-testo { display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; padding-right: 8px; }
 .scheda-nome { font-size: 20px; font-weight: 800; color: var(--rosso); }
 .scheda-descrizione { font-size: 14px; font-weight: 600; color: var(--inchiostro-tenue); }
-.scheda-record { font-size: 13px; font-weight: 700; color: var(--verde); min-height: 1em; }
+.scheda-record { font-size: 13px; font-weight: 700; color: #3b6e55; min-height: 1em; }
 .scheda-livello:disabled .scheda-record { color: var(--inchiostro-tenue); }
 
 .guida { width: 100%; font-size: 15px; }
@@ -418,10 +710,15 @@ h1::after {
   background: var(--rosso);
   box-shadow: 0 5px 0 var(--rosso-scuro);
   cursor: pointer;
-  transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
+  /* Rilasciato torna su con un rimbalzo; premuto (sotto) scende di colpo e si schiaccia. */
+  transition: transform 0.32s cubic-bezier(0.3, 1.8, 0.5, 1), box-shadow 0.2s ease-out;
 }
 .bottone:hover { transform: translateY(-2px); box-shadow: 0 7px 0 var(--rosso-scuro); }
-.bottone:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--rosso-scuro); }
+.bottone:active {
+  transform: translateY(4px) scale(1.03, 0.93);
+  box-shadow: 0 1px 0 var(--rosso-scuro);
+  transition-duration: 0.05s;
+}
 .bottone:focus-visible { outline: 3px solid var(--oro); outline-offset: 4px; }
 .bottone:disabled { opacity: 0.6; cursor: progress; transform: none; }
 
@@ -431,7 +728,7 @@ h1::after {
   box-shadow: 0 5px 0 var(--carta-scura);
 }
 .bottone.secondario:hover { box-shadow: 0 7px 0 var(--carta-scura); }
-.bottone.secondario:active { box-shadow: 0 2px 0 var(--carta-scura); }
+.bottone.secondario:active { box-shadow: 0 1px 0 var(--carta-scura); }
 .bottone.piccolo { font-size: 15px; padding: 9px 20px; }
 
 /* ------------------------------------------------------------------ schermi stretti */
@@ -444,12 +741,15 @@ h1::after {
   h2 { font-size: 42px; }
 }
 @media (max-height: 560px) {
-  h1 { font-size: 54px; }
+  h1.logo img { width: min(260px, 100%); }
   .sottotitolo { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bottone, .scheda-livello, .hud-avviso { transition: none; }
+  .bottone, .scheda-livello, .hud-avviso, .latta-dentro { transition: none; }
+  .hud-latta.preso * { animation: none; }
+  .cartellino-livello.nega * { animation: none; }
+  .scheda-livello.oscilla { animation: none; }
   .cartellino, .titolo-pannello, .vittoria-arte, .hud-suggerimento { animation: none; }
 }
 

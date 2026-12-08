@@ -121,22 +121,51 @@ export class Sfx {
     osc.stop(t + dur + 0.02);
   }
 
-  private thump(dur: number, vol: number, cutoff: number): void {
+  private thump(dur: number, vol: number, cutoff: number, type: BiquadFilterType = 'lowpass', delay = 0): void {
     const { ctx, master } = this;
     if (!ctx || !master) return;
-    const t = ctx.currentTime;
+    const t = ctx.currentTime + delay;
     const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 2;
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
+    filter.type = type;
     filter.frequency.value = cutoff;
     const gain = ctx.createGain();
     gain.gain.value = vol;
     src.connect(filter).connect(gain).connect(master);
     src.start(t);
+  }
+
+  // Interfaccia. Clic e tasti arrivano da un gesto, che sblocca l'audio (`unlock` prima di suonarli). Il
+  // passaggio del mouse no: suona solo ad audio già attivo, altrimenti resterebbe in coda fino allo sblocco.
+  /** Pulsante premuto: il "toc" di un bottone di legno. */
+  uiDown(): void {
+    this.thump(0.03, 0.45, 1800);
+    this.tone(260, 150, 0.07, 'sine', 0.22);
+  }
+  /** Pulsante rilasciato: un "tic" leggero. */
+  uiUp(delay = 0): void {
+    this.tone(950, 1350, 0.045, 'triangle', 0.07, delay);
+  }
+  /** Interruttore: due note che salgono se si accende, scendono se si spegne. */
+  uiToggle(on: boolean): void {
+    const [a, b] = on ? [660, 990] : [990, 660];
+    this.tone(a, a, 0.07, 'triangle', 0.1, 0.03);
+    this.tone(b, b, 0.1, 'triangle', 0.1, 0.09);
+  }
+  /** Cartellino sfiorato: fruscio di cartoncino e il tintinnio dello spillo. */
+  uiHover(): void {
+    if (this.ctx?.state !== 'running') return;
+    this.thump(0.12, 0.1, 3200, 'bandpass');
+    this.tone(2640, 2640, 0.09, 'sine', 0.025, 0.02);
+  }
+  /** Livello bloccato: un colpo sordo, il bottone cucito non si stacca. */
+  uiLocked(): void {
+    this.thump(0.07, 0.4, 350);
+    this.tone(150, 95, 0.14, 'square', 0.05);
   }
 
   jump(): void { this.tone(330, 620, 0.16, 'triangle', 0.25); }

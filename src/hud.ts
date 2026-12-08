@@ -1,4 +1,5 @@
 import { applyArt, art } from './art';
+import { CardThreads } from './cardthread';
 
 const $ = <T extends HTMLElement>(id: string) => {
   const el = document.getElementById(id);
@@ -19,6 +20,9 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text 
   return node;
 };
 
+/** Inclinazione a riposo dei cartellini, in gradi: appesi a mano, mai dritti. */
+const TILTS = [-1.6, 1.3, -0.8];
+
 /** Tutto ciò che sta sopra la scena: contatori, suggerimenti e le tre schermate. */
 export class Hud {
   readonly root = $('hud');
@@ -31,12 +35,16 @@ export class Hud {
   /** Pulsanti "Livelli" che riportano al menu (in pausa e a fine livello). */
   readonly menuButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-menu]')];
   private readonly levels = $('livelli');
+  private readonly threads = new CardThreads(this.levels);
   private readonly buttons = $('conta-bottoni');
   private readonly time = $('tempo');
   private readonly hint = $('suggerimento');
   private readonly notice = $('avviso');
   private readonly summary = $('riepilogo');
   private readonly pauseLevel = $('pausa-livello');
+  private readonly tin = $('latta');
+  private readonly tape = $('nastro');
+  private lastTaken = 0;
   private noticeTimer = 0;
   private hintText = '';
 
@@ -60,26 +68,53 @@ export class Hud {
     levels: { name: string; blurb: string; locked: boolean; record: string }[],
     choose: (index: number) => void,
   ): void {
-    this.levels.replaceChildren(
-      ...levels.map((level, i) => {
-        const button = el('button', `scheda-livello livello-${i + 1}`);
+    const cards = levels.map((level, i) => {
+        // Il cartellino pende da uno spillo: lo spillo resta fermo, il cartoncino (il pulsante) oscilla.
+        const card = el('div', `cartellino-livello livello-${i + 1}`);
+        card.style.setProperty('--inclina', `${TILTS[i % TILTS.length]}deg`);
+        const button = el('button', 'scheda-livello');
         button.disabled = level.locked;
         const picture = el('span', 'scheda-arte');
         picture.setAttribute('aria-hidden', 'true');
         const url = art(`livello-${i + 1}`);
         if (url) picture.style.backgroundImage = `url("${url}")`;
         picture.append(el('span', 'scheda-numero', String(i + 1)));
+        // Il livello bloccato ha un bottone cucito sopra la miniatura.
+        if (level.locked) picture.append(el('span', 'scheda-cucito'));
         const text = el('span', 'scheda-testo');
         text.append(
           el('span', 'scheda-nome', level.name),
           el('span', 'scheda-descrizione', level.blurb),
-          el('small', 'scheda-record', level.locked ? '🔒 Finisci il livello prima' : level.record || 'Mai finito'),
+          el('small', 'scheda-record', level.locked ? 'Finisci il livello prima' : level.record || 'Mai finito'),
         );
         button.append(picture, text);
         button.addEventListener('click', () => choose(i));
-        return button;
-      }),
-    );
+        button.addEventListener('pointerenter', () => {
+          if (button.disabled) return;
+          // Riparte da capo anche se stava già oscillando.
+          button.classList.remove('oscilla');
+          void button.offsetWidth;
+          button.classList.add('oscilla');
+        });
+        card.addEventListener('pointerenter', () => !button.disabled && this.threads.hover(i, true));
+        card.addEventListener('pointerleave', () => this.threads.hover(i, false));
+        button.addEventListener('animationend', () => button.classList.remove('oscilla'));
+        // Il bloccato non parte: tirato, il cartellino scuote la testa e il bottone cucito tiene.
+        card.addEventListener('pointerdown', () => {
+          if (!button.disabled) return;
+          card.classList.remove('nega');
+          void card.offsetWidth;
+          card.classList.add('nega');
+          this.threads.tug(i);
+        });
+        card.addEventListener('animationend', (e) => {
+          if (e.animationName === 'nega') card.classList.remove('nega');
+        });
+        card.append(el('span', 'scheda-spillo'), button);
+        return card;
+      });
+    this.levels.replaceChildren(...cards);
+    this.threads.attach(cards);
   }
 
   setLevel(index: number, name: string): void {
@@ -88,10 +123,21 @@ export class Hud {
 
   setButtons(taken: number, total: number): void {
     this.buttons.textContent = `${taken} / ${total}`;
+    this.tin.style.setProperty('--pieno', String(total > 0 ? taken / total : 0));
+    // Un bottone in più: cade nella latta (l'animazione riparte anche se la precedente non è finita).
+    if (taken > this.lastTaken) {
+      this.tin.classList.remove('preso');
+      void this.tin.offsetWidth;
+      this.tin.classList.add('preso');
+    }
+    this.lastTaken = taken;
   }
 
   setTime(seconds: number): void {
-    this.time.textContent = formatTime(seconds);
+    const text = formatTime(seconds);
+    if (text !== this.time.textContent) this.time.textContent = text;
+    // Il nastro scorre di un'unità (24 px) al secondo, come se lo tirassero fuori dalla cassa.
+    this.tape.style.setProperty('--nastro', `${(-seconds * 24).toFixed(1)}px`);
   }
 
   /** Riepilogo a fine livello: quattro cartellini (tempo, medaglia, bottoni, cadute). */

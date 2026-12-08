@@ -11,8 +11,18 @@
     <canvas id="scena" aria-label="Il gioco"></canvas>
 
     <div id="hud" hidden>
-      <div class="hud-pillola hud-bottoni" aria-live="polite"><span class="icona-bottone" aria-hidden="true"></span><span id="conta-bottoni">0 / 0</span></div>
-      <div class="hud-pillola hud-tempo"><span class="icona-tempo" aria-hidden="true"></span><span id="tempo">0:00</span></div>
+      <!-- I bottoni presi finiscono in una scatolina di latta; il tempo scorre su un metro a nastro. -->
+      <div class="hud-latta" id="latta">
+        <span class="latta-dentro" aria-hidden="true"></span>
+        <span class="latta-coperchio" aria-hidden="true"></span>
+        <span class="latta-cade" aria-hidden="true"></span>
+        <span class="latta-corpo"><span class="latta-etichetta" id="conta-bottoni" aria-live="polite">0 / 0</span></span>
+      </div>
+      <div class="hud-metro">
+        <span class="metro-nastro" id="nastro" aria-hidden="true"></span>
+        <span class="metro-tempo" id="tempo">0:00</span>
+        <span class="metro-cassa" aria-hidden="true"></span>
+      </div>
       <div class="hud-suggerimento" id="suggerimento" hidden><span class="suggerimento-voce"><kbd>E</kbd>lancia il filo</span></div>
       <div class="hud-avviso" id="avviso" aria-live="polite"></div>
 
@@ -35,7 +45,7 @@
       <div class="titolo-arte" aria-hidden="true"></div>
       <div class="titolo-pannello">
         <header class="marchio">
-          <h1>Spool</h1>
+          <h1 class="logo"><img src="/src/img/logo.webp" alt="Spool" width="1100" height="586" decoding="async"></h1>
           <p class="sottotitolo">Un rocchetto di filo nella sartoria gigante. Raggiungi il ditale d'oro.</p>
         </header>
         <div id="livelli" class="livelli" aria-label="Livelli"><button class="scheda-livello" disabled>Caricamento…</button></div>
