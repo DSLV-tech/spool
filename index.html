@@ -31,6 +31,7 @@
         <div class="zona-tocco" id="zona-tocco"></div>
         <div class="levetta" id="levetta" hidden><div class="pomello" id="pomello"></div></div>
         <div class="tocco-alto">
+          <button class="tasto-tocco piccolo" data-tocco="camera" aria-label="Rimetti la camera dietro Spool">◉</button>
           <button class="tasto-tocco piccolo" data-tocco="respawn" aria-label="Torna all'ultimo ditale">↺</button>
           <button class="tasto-tocco piccolo" data-tocco="pause" aria-label="Pausa">❚❚</button>
         </div>
@@ -49,45 +50,67 @@
           <p class="sottotitolo">Un rocchetto di filo nella sartoria gigante. Raggiungi il ditale d'oro.</p>
         </header>
         <div id="livelli" class="livelli" aria-label="Livelli"><button class="scheda-livello" disabled>Caricamento…</button></div>
-        <details class="guida">
-          <summary>Comandi</summary>
-          <dl class="comandi comandi-tastiera">
-            <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>muoviti (anche le frecce)</dd>
-            <dt><kbd>Mouse</kbd></dt><dd>gira la camera</dd>
-            <dt><kbd>Spazio</kbd></dt><dd>salta (tieni premuto: più in alto)</dd>
-            <dt><kbd>Maiusc</kbd></dt><dd>corri</dd>
-            <dt><kbd>E</kbd><kbd>clic</kbd></dt><dd>lancia o stacca il filo dagli spilli</dd>
-            <dt><kbd>R</kbd></dt><dd>torna all'ultimo ditale</dd>
-            <dt><kbd>Gamepad</kbd></dt><dd>A salta · X filo · RT corri</dd>
-          </dl>
-          <dl class="comandi comandi-tocco">
-            <dt>Pollice a sinistra</dt><dd>muoviti; fino al bordo corri</dd>
-            <dt>Dito a destra</dt><dd>gira la camera</dd>
-            <dt>Salta</dt><dd>salta (tieni premuto: più in alto)</dd>
-            <dt>Filo</dt><dd>lancia o stacca il filo dagli spilli</dd>
-            <dt>↺</dt><dd>torna all'ultimo ditale</dd>
-          </dl>
-        </details>
-        <div class="impostazioni">
-          <button class="bottone secondario piccolo" data-impostazione="depthOfField" aria-pressed="true">Sfondo sfocato: sì</button>
-          <button class="bottone secondario piccolo" data-impostazione="music" aria-pressed="true">Musica: sì</button>
-          <button class="bottone secondario piccolo" data-impostazione="ghost" aria-pressed="true">Fantasma: sì</button>
-          <button class="bottone secondario piccolo" data-colore-filo>Filo: rosso</button>
+        <!-- Due linguette uguali: aprono sotto di sé i comandi o le impostazioni (una per volta, vedi Hud). -->
+        <div class="titolo-piede">
+          <div class="linguette">
+            <button class="linguetta" aria-expanded="false" aria-controls="guida">Comandi</button>
+            <button class="linguetta" aria-expanded="false" aria-controls="impostazioni-titolo">Impostazioni</button>
+          </div>
+          <div class="guida" id="guida" hidden>
+            <dl class="comandi comandi-tastiera">
+              <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>muoviti (anche le frecce)</dd>
+              <dt><kbd>Mouse</kbd></dt><dd>gira la camera</dd>
+              <dt><kbd>Spazio</kbd></dt><dd>salta (tieni premuto: più in alto)</dd>
+              <dt><kbd>Maiusc</kbd></dt><dd>corri</dd>
+              <dt><kbd>E</kbd><kbd>clic</kbd></dt><dd>lancia o stacca il filo dagli spilli</dd>
+              <dt><kbd>Q</kbd></dt><dd>rimetti la camera dietro Spool</dd>
+              <dt><kbd>R</kbd></dt><dd>torna all'ultimo ditale</dd>
+              <dt><kbd>Gamepad</kbd></dt><dd>A salta · X filo · RT corri · LB camera dietro</dd>
+            </dl>
+            <dl class="comandi comandi-tocco">
+              <dt>Pollice a sinistra</dt><dd>muoviti; fino al bordo corri</dd>
+              <dt>Dito a destra</dt><dd>gira la camera</dd>
+              <dt>Salta</dt><dd>salta (tieni premuto: più in alto)</dd>
+              <dt>Filo</dt><dd>lancia o stacca il filo dagli spilli</dd>
+              <dt>◉</dt><dd>rimetti la camera dietro Spool</dd>
+              <dt>↺</dt><dd>torna all'ultimo ditale</dd>
+            </dl>
+          </div>
+          <div class="impostazioni" id="impostazioni-titolo" hidden>
+            <button class="interruttore" data-impostazione="music" aria-pressed="true">Musica</button>
+            <button class="interruttore" data-impostazione="ghost" aria-pressed="true">Fantasma</button>
+            <button class="interruttore" data-impostazione="autoCamera" aria-pressed="true">Camera automatica</button>
+            <button class="interruttore" data-impostazione="depthOfField" aria-pressed="true">Sfondo sfocato</button>
+            <button class="bottone secondario piccolo colore-filo" data-colore-filo>Filo: rosso</button>
+          </div>
         </div>
       </div>
     </section>
 
     <section class="schermata" id="pausa" hidden>
-      <div class="cartellino">
-        <h2>Pausa</h2>
-        <p class="cartellino-sotto" id="pausa-livello"></p>
-        <div class="pila">
-          <button id="riprendi" class="bottone">Riprendi</button>
-          <button class="bottone secondario" data-menu>Livelli</button>
-          <button class="bottone secondario piccolo" data-impostazione="depthOfField" aria-pressed="true">Sfondo sfocato: sì</button>
-          <button class="bottone secondario piccolo" data-impostazione="music" aria-pressed="true">Musica: sì</button>
-          <button class="bottone secondario piccolo" data-impostazione="ghost" aria-pressed="true">Fantasma: sì</button>
+      <div class="cartellino cartellino-pausa" role="dialog" aria-labelledby="pausa-livello">
+        <div class="pausa-testa">
+          <span class="pausa-arte" id="pausa-arte" aria-hidden="true"><span class="scheda-numero" id="pausa-numero">1</span></span>
+          <div class="pausa-titoli">
+            <p class="pausa-occhiello">In pausa</p>
+            <h2 id="pausa-livello">La sartoria</h2>
+          </div>
         </div>
+        <dl class="pausa-stato" id="pausa-stato"></dl>
+        <div class="pausa-azioni">
+          <button id="riprendi" class="bottone"><svg class="icona" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg><span>Riprendi</span></button>
+          <button id="ricomincia" class="bottone tenue"><svg class="icona" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M4 3.5v5h5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Ricomincia</span></button>
+          <button class="bottone tenue" data-menu><svg class="icona" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="4.5" cy="6.5" r="1.6" fill="currentColor"/><circle cx="4.5" cy="12" r="1.6" fill="currentColor"/><circle cx="4.5" cy="17.5" r="1.6" fill="currentColor"/></svg><span>Livelli</span></button>
+        </div>
+        <section class="pausa-impostazioni" aria-labelledby="pausa-impostazioni-titolo">
+          <h3 class="pausa-sezione" id="pausa-impostazioni-titolo">Impostazioni</h3>
+          <div class="pausa-lista">
+            <button class="interruttore" data-impostazione="music" aria-pressed="true">Musica</button>
+            <button class="interruttore" data-impostazione="ghost" aria-pressed="true">Fantasma</button>
+            <button class="interruttore" data-impostazione="autoCamera" aria-pressed="true">Camera automatica</button>
+            <button class="interruttore" data-impostazione="depthOfField" aria-pressed="true">Sfondo sfocato</button>
+          </div>
+        </section>
       </div>
     </section>
 

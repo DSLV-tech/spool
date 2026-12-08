@@ -110,6 +110,8 @@ non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di dis
       spugna si sale poco) e spugna più larga. Staffetta: ferri più lenti (0,6) e ponti che all'incontro si
       sovrappongono di mezza unità (prima 1 di vuoto), il secondo con la corsa fino a -169. Bot 42,4 s.
 - [ ] Riprovare a mano i tre livelli dopo i ritocchi e, se serve, ritarare le medaglie
+- [x] Camera automatica (`src/logic/camera.ts`): rientra alle spalle di Spool mentre cammina a terra, ferma in aria,
+      sul filo, se la si gira a mano (0,8 s) o se si torna verso la camera. Q / LB / ◉ la ricentra. Disattivabile.
 - [x] Ascensore del livello 2: sosta 3 s in basso, sale in 4 s, sosta 2,5 s in cima, scende in 3,5 s
       (`src/logic/lift.ts`). Ciclo da 18 a 13 s, attesa massima da 18 a 10 s, salita da 8 a 4,6 s; prima in
       basso restava un istante. Bot: livello 2 da 74,2 a 57,8 s (arriva durante la sosta, attesa 0 s).

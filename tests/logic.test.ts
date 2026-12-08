@@ -166,7 +166,7 @@ describe('impostazioni', () => {
 
   it('rilegge quello che ha scritto', () => {
     let saved: string | null = null;
-    const mine = { depthOfField: false, ghost: false, music: true, threadColor: 2 };
+    const mine = { depthOfField: false, ghost: false, music: true, autoCamera: false, threadColor: 2 };
     writeSettings({ setItem: (_k, v) => (saved = v) }, mine);
     expect(readSettings(store(saved))).toEqual(mine);
   });

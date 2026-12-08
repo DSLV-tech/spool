@@ -30,6 +30,7 @@ export class Hud {
   readonly pause = $('pausa');
   readonly win = $('vittoria');
   readonly resumeButton = $<HTMLButtonElement>('riprendi');
+  readonly restartButton = $<HTMLButtonElement>('ricomincia');
   readonly againButton = $<HTMLButtonElement>('ancora');
   readonly nextButton = $<HTMLButtonElement>('successivo');
   /** Pulsanti "Livelli" che riportano al menu (in pausa e a fine livello). */
@@ -42,6 +43,9 @@ export class Hud {
   private readonly notice = $('avviso');
   private readonly summary = $('riepilogo');
   private readonly pauseLevel = $('pausa-livello');
+  private readonly pauseArt = $('pausa-arte');
+  private readonly pauseNumber = $('pausa-numero');
+  private readonly pauseStats = $('pausa-stato');
   private readonly tin = $('latta');
   private readonly tape = $('nastro');
   private lastTaken = 0;
@@ -50,6 +54,18 @@ export class Hud {
 
   constructor() {
     applyArt(document.documentElement);
+    // Le linguette del titolo (Comandi, Impostazioni): ognuna apre il suo pannello e chiude l'altro.
+    const tabs = [...document.querySelectorAll<HTMLButtonElement>('.linguetta')];
+    for (const tab of tabs) {
+      tab.addEventListener('click', () => {
+        const open = tab.getAttribute('aria-expanded') !== 'true';
+        for (const other of tabs) {
+          const show = other === tab && open;
+          other.setAttribute('aria-expanded', String(show));
+          $(other.getAttribute('aria-controls') ?? '').hidden = !show;
+        }
+      });
+    }
   }
 
   show(screen: 'title' | 'pause' | 'win' | 'none'): void {
@@ -118,7 +134,28 @@ export class Hud {
   }
 
   setLevel(index: number, name: string): void {
-    this.pauseLevel.textContent = `Livello ${index + 1} · ${name}`;
+    this.pauseLevel.textContent = name;
+    this.pauseNumber.textContent = String(index + 1);
+    // La stessa miniatura della scheda del livello; senza illustrazione resta il colore del livello.
+    this.pauseArt.className = `pausa-arte livello-${index + 1}`;
+    const url = art(`livello-${index + 1}`);
+    this.pauseArt.style.backgroundImage = url ? `url("${url}")` : '';
+  }
+
+  /** Come sta andando la partita in corso, per la schermata di pausa. */
+  setPauseStats(seconds: number, taken: number, total: number, falls: number): void {
+    const stats: [string, string][] = [
+      ['Tempo', formatTime(seconds)],
+      ['Bottoni', `${taken} / ${total}`],
+      ['Cadute', String(falls)],
+    ];
+    this.pauseStats.replaceChildren(
+      ...stats.map(([label, value]) => {
+        const cell = el('div', 'pausa-voce');
+        cell.append(el('dt', '', label), el('dd', '', value));
+        return cell;
+      }),
+    );
   }
 
   setButtons(taken: number, total: number): void {

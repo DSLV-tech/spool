@@ -262,6 +262,7 @@ async function main(): Promise<void> {
   function setMode(next: Mode): void {
     mode = next;
     input.clearPressed();
+    if (next === 'paused') hud.setPauseStats(elapsed, taken, total, falls);
     hud.show(next === 'playing' ? 'none' : next === 'paused' ? 'pause' : next === 'won' ? 'win' : 'title');
     touch.setActive(next === 'playing');
     sfx.playMusic(next === 'playing' || next === 'paused' ? stage.index : null);
@@ -597,7 +598,8 @@ async function main(): Promise<void> {
     for (const { key, label } of switches) {
       for (const button of document.querySelectorAll<HTMLButtonElement>(`[data-impostazione="${key}"]`)) {
         button.setAttribute('aria-pressed', String(settings[key]));
-        button.textContent = `${label}: ${settings[key] ? 'sì' : 'no'}`;
+        // Gli interruttori della pausa mostrano lo stato col cursore disegnato; i pulsanti del titolo a parole.
+        button.textContent = button.classList.contains('interruttore') ? label : `${label}: ${settings[key] ? 'sì' : 'no'}`;
       }
     }
     const count = unlockedColors(secretsFound(save));
@@ -612,12 +614,14 @@ async function main(): Promise<void> {
   hud.nextButton.addEventListener('click', () => startLevel(stage.index + 1));
   for (const button of hud.menuButtons) button.addEventListener('click', () => setMode('title'));
   hud.resumeButton.addEventListener('click', () => setMode('playing'));
+  hud.restartButton.addEventListener('click', () => startLevel(stage.index));
   const setBlur = (on: boolean) => changeSettings({ depthOfField: on });
   // Interruttori sì/no (nel titolo e in pausa): `data-impostazione` dice quale.
-  const switches: { key: 'depthOfField' | 'ghost' | 'music'; label: string }[] = [
+  const switches: { key: 'depthOfField' | 'ghost' | 'music' | 'autoCamera'; label: string }[] = [
     { key: 'depthOfField', label: 'Sfondo sfocato' },
     { key: 'ghost', label: 'Fantasma' },
     { key: 'music', label: 'Musica' },
+    { key: 'autoCamera', label: 'Camera automatica' },
   ];
   for (const { key } of switches) {
     for (const button of document.querySelectorAll<HTMLButtonElement>(`[data-impostazione="${key}"]`)) {
@@ -701,7 +705,11 @@ async function main(): Promise<void> {
     const look = mode === 'playing' ? raw : { x: mode === 'title' ? -dt * 0.15 : 0, y: 0 };
     updateVisuals(dt, t);
     const near = swing?.anchor ?? nearestAnchor(pos, stage.level.anchors, THREAD_RANGE);
-    follow.update(pos, look, dt, stage.world, stage.collider, near && near.pos.y > pos.y ? near.pos : null);
+    if (mode === 'playing' && input.consume('camera')) follow.recenter(facing);
+    // La camera rientra da sola solo a terra: in aria e sul filo resta dov'è, per misurare il salto.
+    const travel =
+      mode === 'playing' && settings.autoCamera && grounded && !swing ? { vx: move.vx, vz: move.vz, fullSpeed: DEFAULT_MOVE.runSpeed } : null;
+    follow.update(pos, look, dt, stage.world, stage.collider, near && near.pos.y > pos.y ? near.pos : null, travel);
     fx.render(stage.scene, camera, camera.position.distanceTo(pos));
   });
 
@@ -717,6 +725,7 @@ async function main(): Promise<void> {
         total,
         falls,
         swinging: swing !== null,
+        cameraYaw: follow.yaw,
         dropShadow: dropShadow.visible ? [dropShadow.position.y, dropShadow.scale.x] : null,
         elapsed,
         level: stage.index,

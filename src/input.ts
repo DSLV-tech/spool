@@ -1,18 +1,21 @@
-export type Action = 'jump' | 'thread' | 'respawn' | 'pause';
+export type Action = 'jump' | 'thread' | 'respawn' | 'pause' | 'camera';
 
 const KEY_ACTIONS: Record<string, Action> = {
   Space: 'jump',
   KeyE: 'thread',
   KeyR: 'respawn',
+  KeyQ: 'camera',
 };
 const GAME_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
-// Mappa standard dei gamepad: 0 = A, 2 = X, 3 = Y, 7 = RT, 9 = Start.
+// Mappa standard dei gamepad: 0 = A, 2 = X, 3 = Y, 4 = LB, 7 = RT, 9 = Start, 11 = clic dello stick destro.
 const PAD_ACTIONS: Array<[number, Action]> = [
   [0, 'jump'],
   [2, 'thread'],
   [3, 'respawn'],
   [9, 'pause'],
+  [4, 'camera'],
+  [11, 'camera'],
 ];
 const DEADZONE = 0.18;
 

@@ -6,6 +6,8 @@ export interface Settings {
   ghost: boolean;
   /** La musica di sottofondo (gli effetti restano). */
   music: boolean;
+  /** La camera torna da sola alle spalle di Spool mentre cammina (`src/logic/camera.ts`). */
+  autoCamera: boolean;
   /** Indice in `THREAD_COLORS` del colore di Spool e del suo filo. */
   threadColor: number;
 }
@@ -21,7 +23,7 @@ export const THREAD_COLORS = [
 /** Tiene il vecchio nome del gioco (Rocchetto), come le chiavi del salvataggio. */
 export const SETTINGS_KEY = 'rocchetto.impostazioni.v1';
 
-export const defaultSettings = (): Settings => ({ depthOfField: true, ghost: true, music: true, threadColor: 0 });
+export const defaultSettings = (): Settings => ({ depthOfField: true, ghost: true, music: true, autoCamera: true, threadColor: 0 });
 
 export function readSettings(storage: Pick<Storage, 'getItem'>): Settings {
   const settings = defaultSettings();
@@ -29,7 +31,7 @@ export function readSettings(storage: Pick<Storage, 'getItem'>): Settings {
     const data: unknown = JSON.parse(storage.getItem(SETTINGS_KEY) ?? 'null');
     if (typeof data === 'object' && data !== null) {
       const d = data as Record<string, unknown>;
-      for (const key of ['depthOfField', 'ghost', 'music'] as const) {
+      for (const key of ['depthOfField', 'ghost', 'music', 'autoCamera'] as const) {
         const value = d[key];
         if (typeof value === 'boolean') settings[key] = value;
       }

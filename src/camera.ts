@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d';
+import { AUTO_CAMERA, autoYaw, wrapAngle } from './logic/camera';
 
 type Rapier = typeof RAPIER;
 
@@ -18,6 +19,10 @@ export class FollowCamera {
   /** Scossone in corso, da 0 a 1: cala da solo. Chi chiede meno movimento non lo sente. */
   private trauma = 0;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
+  /** Secondi dall'ultimo movimento della camera a mano. */
+  private lookIdle = 0;
+  /** Angolo verso cui si sta ricentrando a comando, finché non ci arriva o la si muove a mano. */
+  private recenterTo: number | null = null;
 
   constructor(
     readonly camera: THREE.PerspectiveCamera,
@@ -27,6 +32,11 @@ export class FollowCamera {
   /** Uno scossone (atterraggio pesante, caduta, scottatura): `amount` da 0 a 1, si somma a quello in corso. */
   shake(amount: number): void {
     if (!this.calm.matches) this.trauma = Math.min(1, this.trauma + amount);
+  }
+
+  /** Riporta la camera alle spalle di Spool, che guarda verso `facing` (angolo del modello, 0 = +z). */
+  recenter(facing: number): void {
+    this.recenterTo = facing + Math.PI;
   }
 
   snap(target: THREE.Vector3): void {
@@ -41,8 +51,23 @@ export class FollowCamera {
     world: RAPIER.World,
     exclude: RAPIER.Collider,
     interest: THREE.Vector3 | null = null,
+    /** Velocità di Spool a terra, se la camera deve rientrare da sola alle sue spalle (`null`: no). */
+    travel: { vx: number; vz: number; fullSpeed: number } | null = null,
   ): void {
+    if (look.x !== 0 || look.y !== 0) {
+      this.lookIdle = 0;
+      this.recenterTo = null;
+    } else {
+      this.lookIdle += dt;
+    }
     this.yaw -= look.x;
+    if (this.recenterTo !== null) {
+      const diff = wrapAngle(this.recenterTo - this.yaw);
+      this.yaw += diff * (1 - Math.exp(-dt * AUTO_CAMERA.snapRate));
+      if (Math.abs(diff) < 0.01) this.recenterTo = null;
+    } else if (travel) {
+      this.yaw = autoYaw(this.yaw, travel.vx, travel.vz, travel.fullSpeed, this.lookIdle, dt);
+    }
     this.pitch = THREE.MathUtils.clamp(this.pitch + look.y, -0.15, 1.2);
     this.focus.lerp(target, 1 - Math.exp(-dt * 10));
 
