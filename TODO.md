@@ -109,3 +109,8 @@ non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di dis
       secondo asse con due ferri in fase opposta; si gira intorno al manico del primo e si salta sul secondo
       quando sono a un passo. Bot: da 24,5 a 42,5 s, bottoni da 17 a 23. I bottoni sul primo ferro stanno
       sulla corsia accanto al manico, per indicare da dove si passa.
+- [x] Medaglie a tempo (oro, argento, bronzo) per livello, nel riepilogo di fine livello e nel menu, con il
+      tempo da battere per la prossima. Soglie in `LEVELS[i].medals`: da ritarare dopo la prova a mano.
+- [x] Fantasma del giro più veloce: uno Spool trasparente rifà la strada del record mentre si gioca.
+      +1,6 kB gzip al gioco, ~5 kB di storage per un giro da 40 s.
+- [ ] Interruttore per nascondere il fantasma (oggi si vede sempre, se c'è)

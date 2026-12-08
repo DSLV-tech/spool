@@ -26,7 +26,7 @@ L'immagine di concept (fatta con Gemini) è `docs/concept-v1.png`; lo stack è d
 ```bash
 npm install
 npm run dev          # Vite su http://localhost:5173 (nella sessione originale: porta 5179)
-npm test             # Vitest: logica pura (movimento, pendolo, vapore, scia, salvataggio, impostazioni, risoluzione, ascensore, unione degli oggetti, levetta, spinta fuori dai pezzi mobili) — 37 test
+npm test             # Vitest: logica pura (movimento, pendolo, vapore, scia, salvataggio, impostazioni, risoluzione, ascensore, unione degli oggetti, levetta, spinta fuori dai pezzi mobili, fantasma, medaglie) — 42 test
 npm run test:e2e     # Playwright: il bot gioca i 3 livelli in fila — webServer su porta 5180
 npm run build        # tsc --noEmit + vite build in dist/
 npm run models       # Blender headless: rigenera public/models/props.glb e i render in blender/renders/
@@ -68,6 +68,11 @@ Stato alla consegna: unit test, e2e e build passano. Il bot finisce tutti i live
   (sfocatura dello sfondo, grading, vignettatura), bloom, OutputPass e FXAA. Niente MSAA sul target: su
   GPU integrata costava il 40% degli fps. La luce: il sole viene da `level.sunDir`, che `backdrop` ricava
   dalla posizione della finestra (in fondo alla strada di ogni livello). `src/dust.ts` è il pulviscolo.
+- `src/logic/medals.ts` — medaglie a tempo: le soglie oro/argento/bronzo stanno in `LEVELS[i].medals`
+  (secondi; tarate sui tempi del bot ×1,3 / ×1,65 / ×2,5). **Se un livello cambia lunghezza, ritoccale.**
+- `src/logic/ghost.ts` — fantasma del giro più veloce: posizioni a 10 Hz in centimetri, chiave
+  `rocchetto.fantasmi.v1` (un minuto ≈ 8 kB). Si salva la strada, non i comandi: resta valido anche se la
+  fisica cambia. Il modello è `buildGhost` in `src/player.ts`.
 - `src/logic/settings.ts` — impostazioni grafiche (sfocatura sì/no), chiave `rocchetto.impostazioni.v1`.
 - `src/logic/resolution.ts` — risoluzione dinamica: sceglie il pixel ratio dalla durata media dei frame
   (in `main.ts` riceve la durata grezza, non il `dt` limitato a 0,1 s, per riconoscere gli intoppi).

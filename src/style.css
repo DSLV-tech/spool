@@ -1,8 +1,23 @@
+/* Linguaggio visivo: la sartoria. Cartellini di carta crema con l'impuntura tratteggiata, il metro a nastro
+   come striscia decorativa, bottoni rossi in rilievo. Le illustrazioni di Gemini arrivano da src/art.ts
+   come variabili (--arte-*); se mancano restano i gradienti sotto. */
 :root {
   --carta: #fff4e3;
+  --carta-scura: #f3e0c4;
   --inchiostro: #3b2418;
+  --inchiostro-tenue: #7a5a46;
   --rosso: #c8372d;
+  --rosso-scuro: #8c2219;
   --oro: #e0a82e;
+  --oro-scuro: #9c7218;
+  --verde: #4f8a6e;
+  --cucitura: 2px dashed rgb(200 55 45 / 0.4);
+  --ombra: 0 18px 40px -12px rgb(59 36 24 / 0.45), 0 2px 0 rgb(59 36 24 / 0.08);
+  --metro: repeating-linear-gradient(90deg, rgb(59 36 24 / 0.55) 0 1px, transparent 1px 8px),
+    repeating-linear-gradient(90deg, rgb(59 36 24 / 0.7) 0 2px, transparent 2px 40px) 0 0 / 100% 70% no-repeat,
+    linear-gradient(#f2c84b, #e6b232);
+  --arte-titolo: none;
+  --arte-vittoria: none;
   font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif;
   color: var(--inchiostro);
 }
@@ -22,6 +37,24 @@ html, body {
   height: 100vh;
 }
 
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.9em;
+  padding: 0.15em 0.5em;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 0.82em;
+  font-weight: 800;
+  color: var(--inchiostro);
+  background: var(--carta);
+  box-shadow: inset 0 -3px 0 rgb(59 36 24 / 0.18), 0 1px 0 rgb(59 36 24 / 0.25);
+  text-shadow: none;
+}
+
+/* ------------------------------------------------------------------ HUD */
+
 #hud {
   position: fixed;
   inset: 0;
@@ -29,33 +62,50 @@ html, body {
   font-weight: 800;
   font-size: 22px;
   color: var(--carta);
-  text-shadow: 0 2px 0 rgb(59 36 24 / 0.55);
 }
 
-.hud-bottoni, .hud-tempo {
+.hud-pillola {
   position: absolute;
-  top: 20px;
+  top: max(20px, env(safe-area-inset-top));
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 16px;
+  padding: 7px 18px 7px 8px;
   border-radius: 999px;
-  background: rgb(59 36 24 / 0.35);
+  background: rgb(59 36 24 / 0.55);
+  backdrop-filter: blur(8px);
+  outline: 2px dashed rgb(255 244 227 / 0.35);
+  outline-offset: -5px;
+  box-shadow: 0 6px 18px -6px rgb(0 0 0 / 0.35);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.3);
 }
-.hud-bottoni { left: max(20px, env(safe-area-inset-left)); top: max(20px, env(safe-area-inset-top)); }
-.hud-tempo { right: max(20px, env(safe-area-inset-right)); top: max(20px, env(safe-area-inset-top)); font-variant-numeric: tabular-nums; }
+.hud-bottoni { left: max(20px, env(safe-area-inset-left)); }
+.hud-tempo { right: max(20px, env(safe-area-inset-right)); }
 
-.icona-bottone {
-  width: 22px;
-  height: 22px;
+.icona-bottone, .icona-tempo {
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
+  flex: none;
+}
+.icona-bottone {
   background:
-    radial-gradient(circle at 38% 38%, var(--inchiostro) 2px, transparent 2.5px),
-    radial-gradient(circle at 62% 38%, var(--inchiostro) 2px, transparent 2.5px),
-    radial-gradient(circle at 38% 62%, var(--inchiostro) 2px, transparent 2.5px),
-    radial-gradient(circle at 62% 62%, var(--inchiostro) 2px, transparent 2.5px),
+    radial-gradient(circle at 40% 40%, var(--inchiostro) 2px, transparent 2.6px),
+    radial-gradient(circle at 60% 40%, var(--inchiostro) 2px, transparent 2.6px),
+    radial-gradient(circle at 40% 60%, var(--inchiostro) 2px, transparent 2.6px),
+    radial-gradient(circle at 60% 60%, var(--inchiostro) 2px, transparent 2.6px),
+    radial-gradient(circle, transparent 9px, rgb(0 0 0 / 0.14) 9.5px 10.5px, transparent 11px),
     var(--oro);
-  box-shadow: inset 0 0 0 3px rgb(0 0 0 / 0.15);
+  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.18);
+}
+/* Il tempo: il ditale visto dall'alto, con i puntini della zigrinatura. */
+.icona-tempo {
+  background:
+    radial-gradient(circle, transparent 5px, var(--carta) 5.5px 7px, transparent 7.5px),
+    repeating-conic-gradient(rgb(59 36 24 / 0.35) 0 6deg, transparent 6deg 30deg),
+    #d8d2c8;
+  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.2);
 }
 
 .hud-suggerimento {
@@ -63,22 +113,43 @@ html, body {
   bottom: 48px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 8px 18px;
+  display: flex;
+  gap: 18px;
+  padding: 8px 18px 8px 10px;
   border-radius: 999px;
   background: var(--rosso);
-  font-size: 18px;
+  box-shadow: 0 4px 0 var(--rosso-scuro), 0 10px 24px -8px rgb(0 0 0 / 0.4);
+  font-size: 17px;
+  white-space: nowrap;
+  animation: sale 0.22s ease-out;
 }
+.suggerimento-voce { display: inline-flex; align-items: center; gap: 8px; }
 
 .hud-avviso {
   position: absolute;
-  top: 30%;
+  top: 28%;
   left: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 34px;
+  translate: -50% -50%;
+  padding: 10px 30px;
+  border-radius: 14px;
+  font-size: 38px;
+  color: var(--carta);
+  background: rgb(59 36 24 / 0.5);
+  backdrop-filter: blur(6px);
+  outline: 2px dashed rgb(255 244 227 / 0.4);
+  outline-offset: -6px;
+  white-space: nowrap;
   opacity: 0;
-  transition: opacity 0.3s;
+  scale: 0.9;
+  transition: opacity 0.25s, scale 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);
 }
-.hud-avviso.visibile { opacity: 1; }
+.hud-avviso:empty { display: none; }
+.hud-avviso.visibile { opacity: 1; scale: 1; }
+
+@keyframes sale { from { opacity: 0; translate: 0 8px; } }
+@keyframes entra { from { opacity: 0; translate: 0 18px; scale: 0.97; } }
+
+/* ------------------------------------------------------------------ schermate */
 
 .schermata {
   position: fixed;
@@ -86,80 +157,298 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: 14px;
   padding: 24px;
   text-align: center;
-  background: rgb(255 244 227 / 0.82);
-  backdrop-filter: blur(6px);
+  background: rgb(59 36 24 / 0.35);
+  backdrop-filter: blur(5px);
   /* Su un telefono in orizzontale il titolo non ci sta: si scorre, e "safe" non taglia la cima. */
   overflow-y: auto;
   justify-content: safe center;
 }
 .schermata[hidden], #hud[hidden], .hud-suggerimento[hidden] { display: none; }
 
-h1 {
-  margin: 0;
-  font-size: clamp(56px, 10vw, 110px);
-  color: var(--rosso);
-  letter-spacing: -0.02em;
-}
-h2 { margin: 0; font-size: 48px; color: var(--rosso); }
+h1, h2 { margin: 0; color: var(--rosso); letter-spacing: -0.02em; line-height: 0.95; }
+h2 { font-size: 52px; }
 
-.sottotitolo { margin: 0 0 8px; font-size: 20px; max-width: 32ch; }
+/* Il cartellino: carta crema, impuntura, e il metro a nastro in cima. */
+.cartellino {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: min(440px, 100%);
+  padding: 40px 32px 30px;
+  border-radius: 22px;
+  background: var(--carta);
+  box-shadow: var(--ombra);
+  animation: entra 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.cartellino::before {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border: var(--cucitura);
+  border-radius: 15px;
+  pointer-events: none;
+}
+.cartellino::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 32px;
+  right: 32px;
+  height: 12px;
+  border-radius: 0 0 4px 4px;
+  background: var(--metro);
+}
+.cartellino-sotto { margin: -4px 0 6px; font-size: 16px; font-weight: 700; color: var(--inchiostro-tenue); }
+.pila { display: flex; flex-direction: column; align-items: stretch; gap: 12px; width: min(280px, 100%); }
+.pila .piccolo { align-self: center; margin-top: 6px; }
+
+/* ------------------------------------------------------------------ titolo */
+
+.schermata-titolo {
+  padding: 0;
+  align-items: stretch;
+  background:
+    var(--arte-titolo) center / cover no-repeat,
+    radial-gradient(ellipse at 30% 40%, rgb(255 212 154 / 0.15) 0%, rgb(233 163 94 / 0.35) 50%, rgb(91 46 23 / 0.7) 100%);
+  backdrop-filter: blur(6px);
+}
+.titolo-arte {
+  position: absolute;
+  inset: 0;
+  /* Sfuma verso destra, dove sta il pannello. */
+  background: linear-gradient(90deg, transparent 30%, rgb(59 36 24 / 0.25) 55%, rgb(59 36 24 / 0.55) 100%);
+  pointer-events: none;
+}
+.titolo-pannello {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: min(500px, 100% - 32px);
+  margin: auto max(16px, 5vw) auto auto;
+  padding: 36px 30px 26px;
+  border-radius: 26px;
+  background: rgb(255 244 227 / 0.93);
+  box-shadow: var(--ombra);
+  animation: entra 0.4s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.titolo-pannello::before {
+  content: '';
+  position: absolute;
+  inset: 10px;
+  border: var(--cucitura);
+  border-radius: 18px;
+  pointer-events: none;
+}
+.marchio { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+h1 {
+  position: relative;
+  font-size: clamp(64px, 9vw, 104px);
+  text-shadow: 0 4px 0 var(--rosso-scuro), 0 14px 22px rgb(140 34 25 / 0.3);
+  color: var(--rosso);
+}
+/* Il filo che si srotola sotto il nome. */
+h1::after {
+  content: '';
+  display: block;
+  height: 10px;
+  margin: 10px 8% 0;
+  background: radial-gradient(circle at 50% 0, transparent 5px, var(--rosso) 5.5px 7.5px, transparent 8px) 0 0 / 22px 10px repeat-x;
+  opacity: 0.85;
+}
+.sottotitolo { margin: 0; font-size: 18px; font-weight: 600; max-width: 30ch; color: var(--inchiostro-tenue); }
+
+.livelli { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+
+.scheda-livello {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 18px;
+  font: inherit;
+  text-align: left;
+  color: var(--inchiostro);
+  background: #fff;
+  box-shadow: 0 5px 0 var(--carta-scura), 0 8px 20px -10px rgb(59 36 24 / 0.5);
+  cursor: pointer;
+  transition: transform 0.15s ease-out, box-shadow 0.15s ease-out;
+}
+.scheda-livello:not(:disabled):hover { transform: translateY(-3px); box-shadow: 0 8px 0 var(--carta-scura), 0 14px 26px -10px rgb(59 36 24 / 0.55); }
+.scheda-livello:not(:disabled):active { transform: translateY(3px); box-shadow: 0 2px 0 var(--carta-scura); }
+.scheda-livello:focus-visible { outline: 3px solid var(--oro); outline-offset: 3px; }
+.scheda-livello:disabled { cursor: not-allowed; background: rgb(255 255 255 / 0.55); box-shadow: 0 3px 0 var(--carta-scura); }
+.scheda-livello:disabled .scheda-arte { filter: grayscale(0.85) brightness(0.9); }
+.scheda-livello:disabled .scheda-nome { color: var(--inchiostro-tenue); }
+
+.scheda-arte {
+  position: relative;
+  flex: none;
+  width: 116px;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  background-size: cover;
+  background-position: center;
+  box-shadow: inset 0 0 0 1px rgb(59 36 24 / 0.12);
+  overflow: hidden;
+}
+/* Senza illustrazione: un colore per livello con la trama della stoffa. */
+.livello-1 .scheda-arte { background-color: #c8693d; }
+.livello-2 .scheda-arte { background-color: #3d5c6e; }
+.livello-3 .scheda-arte { background-color: #8a6aa8; }
+.scheda-arte:not([style]) {
+  background-image:
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 0.12) 0 2px, transparent 2px 7px),
+    repeating-linear-gradient(-45deg, rgb(0 0 0 / 0.08) 0 2px, transparent 2px 7px);
+}
+.scheda-numero {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-weight: 900;
+  font-size: 16px;
+  color: var(--carta);
+  background: var(--rosso);
+  box-shadow: inset 0 0 0 3px rgb(0 0 0 / 0.15), 0 2px 4px rgb(0 0 0 / 0.3);
+}
+.scheda-testo { display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; padding-right: 8px; }
+.scheda-nome { font-size: 20px; font-weight: 800; color: var(--rosso); }
+.scheda-descrizione { font-size: 14px; font-weight: 600; color: var(--inchiostro-tenue); }
+.scheda-record { font-size: 13px; font-weight: 700; color: var(--verde); min-height: 1em; }
+.scheda-livello:disabled .scheda-record { color: var(--inchiostro-tenue); }
+
+.guida { width: 100%; font-size: 15px; }
+.guida summary {
+  width: fit-content;
+  margin: 0 auto;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-weight: 800;
+  color: var(--inchiostro-tenue);
+  cursor: pointer;
+  list-style: none;
+}
+.guida summary::-webkit-details-marker { display: none; }
+.guida summary::after { content: ' ▾'; }
+.guida[open] summary::after { content: ' ▴'; }
+.guida summary:hover { background: rgb(59 36 24 / 0.07); }
+.guida summary:focus-visible { outline: 3px solid var(--oro); }
+
+.comandi {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 10px 0 0;
+  text-align: left;
+}
+.comandi dt { display: flex; justify-content: flex-end; gap: 4px; font-weight: 800; }
+.comandi dd { margin: 0; color: var(--inchiostro-tenue); font-weight: 600; }
+
+/* ------------------------------------------------------------------ vittoria */
+
+.cartellino-vittoria { padding-top: 0; }
+.vittoria-arte {
+  width: 170px;
+  height: 170px;
+  margin-top: -70px;
+  border-radius: 50%;
+  border: 6px solid var(--carta);
+  background:
+    var(--arte-vittoria) center / cover no-repeat,
+    radial-gradient(circle at 50% 38%, #fff3c2 0 18%, #f2c84b 19% 42%, var(--oro-scuro) 43% 46%, #fbe2a8 47%);
+  box-shadow: 0 0 0 3px var(--oro), 0 12px 30px -6px rgb(156 114 24 / 0.6);
+  animation: premio 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) 0.1s backwards;
+}
+.cartellino-vittoria::after { display: none; }
+@keyframes premio { from { scale: 0.4; rotate: -12deg; opacity: 0; } }
+
+.statistiche {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  width: 100%;
+  margin: 4px 0 0;
+}
+@media (max-width: 460px) { .statistiche { grid-template-columns: repeat(2, 1fr); } }
+.statistica {
+  padding: 10px 6px 8px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 0 var(--carta-scura);
+}
+.statistica dt { font-size: 13px; font-weight: 700; color: var(--inchiostro-tenue); }
+.statistica dd { margin: 2px 0 0; white-space: nowrap; font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.statistica.perfetta { background: #fff6d8; box-shadow: 0 3px 0 #ebcf86; }
+.statistica.perfetta dd { color: var(--oro-scuro); }
+.statistica.perfetta dd::after { content: ' ★'; font-size: 0.6em; vertical-align: 0.4em; }
+
+.record { margin: 0; font-size: 15px; font-weight: 700; color: var(--inchiostro-tenue); min-height: 1em; }
+
+.azioni { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 4px; }
+.azioni .bottone[hidden] { display: none; }
+.azioni #successivo { flex-basis: 100%; }
+
+/* ------------------------------------------------------------------ pulsanti */
 
 .bottone {
   font: inherit;
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 800;
-  padding: 14px 40px;
+  padding: 13px 34px;
   border: 0;
   border-radius: 999px;
   color: var(--carta);
   background: var(--rosso);
-  box-shadow: 0 5px 0 #8c2219;
+  box-shadow: 0 5px 0 var(--rosso-scuro);
   cursor: pointer;
   transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
 }
-.bottone:hover { transform: translateY(-2px); box-shadow: 0 7px 0 #8c2219; }
-.bottone:active { transform: translateY(3px); box-shadow: 0 2px 0 #8c2219; }
+.bottone:hover { transform: translateY(-2px); box-shadow: 0 7px 0 var(--rosso-scuro); }
+.bottone:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--rosso-scuro); }
 .bottone:focus-visible { outline: 3px solid var(--oro); outline-offset: 4px; }
-
-.comandi {
-  display: grid;
-  grid-template-columns: auto auto;
-  gap: 4px 16px;
-  margin: 12px 0 0;
-  font-size: 15px;
-  text-align: left;
-}
-.comandi dt { font-weight: 800; text-align: right; }
-.comandi dd { margin: 0; }
-
-.record { margin: 0; font-size: 15px; opacity: 0.8; min-height: 1em; }
-
-@media (prefers-reduced-motion: reduce) {
-  .bottone, .hud-avviso { transition: none; }
-}
-
 .bottone:disabled { opacity: 0.6; cursor: progress; transform: none; }
 
 .bottone.secondario {
   color: var(--rosso);
-  background: var(--carta);
-  box-shadow: 0 5px 0 #c9a37c;
+  background: #fff;
+  box-shadow: 0 5px 0 var(--carta-scura);
 }
-.bottone.secondario:hover { box-shadow: 0 7px 0 #c9a37c; }
-.bottone.secondario:active { box-shadow: 0 2px 0 #c9a37c; }
-.bottone.piccolo { font-size: 16px; padding: 10px 24px; }
+.bottone.secondario:hover { box-shadow: 0 7px 0 var(--carta-scura); }
+.bottone.secondario:active { box-shadow: 0 2px 0 var(--carta-scura); }
+.bottone.piccolo { font-size: 15px; padding: 9px 20px; }
 
-.livelli { display: flex; flex-direction: column; gap: 12px; width: min(420px, 100%); }
-.livello { display: flex; flex-direction: column; gap: 2px; padding: 12px 28px; }
-.livello small { font-size: 14px; font-weight: 600; opacity: 0.85; min-height: 1em; }
-.livello:disabled { cursor: not-allowed; background: #9b8a78; box-shadow: 0 5px 0 #6f6152; }
+/* ------------------------------------------------------------------ schermi stretti */
 
-.azioni { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
-.azioni .bottone[hidden] { display: none; }
+@media (max-width: 760px), (max-height: 560px) {
+  .titolo-pannello { margin: auto; padding: 28px 18px 20px; gap: 12px; }
+  .titolo-arte { background: rgb(59 36 24 / 0.2); }
+  .scheda-arte { width: 92px; }
+  .scheda-nome { font-size: 18px; }
+  h2 { font-size: 42px; }
+}
+@media (max-height: 560px) {
+  h1 { font-size: 54px; }
+  .sottotitolo { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bottone, .scheda-livello, .hud-avviso { transition: none; }
+  .cartellino, .titolo-pannello, .vittoria-arte, .hud-suggerimento { animation: none; }
+}
 
 /* ------------------------------------------------------------------ comandi touch */
 

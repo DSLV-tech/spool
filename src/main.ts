@@ -14,11 +14,13 @@ import { readSave, recordFinish, recordOf, writeSave } from './logic/save';
 import { nearestAnchor, swingStep } from './logic/swing';
 import { steamVelocity } from './logic/steam';
 import type { V3 } from './logic/vec';
-import { animateSpool, buildSpool, PLAYER_FOOT, PLAYER_HALF_HEIGHT, PLAYER_RADIUS } from './player';
+import { animateSpool, buildGhost, buildSpool, PLAYER_FOOT, PLAYER_HALF_HEIGHT, PLAYER_RADIUS } from './player';
 import { ThreadTrail, type GroundProbe } from './trail';
 import { Dust } from './dust';
 import { PostFx } from './postfx';
 import { readSettings, writeSettings } from './logic/settings';
+import { ghostAt, GhostRecorder, readGhosts, writeGhosts } from './logic/ghost';
+import { MEDAL_NAMES, medalFor, nextMedal } from './logic/medals';
 import { DynamicResolution } from './logic/resolution';
 import { verticalFov } from './logic/touch';
 import { TouchControls } from './touch';
@@ -89,6 +91,7 @@ async function main(): Promise<void> {
   fx.depthOfField = settings.depthOfField;
 
   const model = buildSpool(props);
+  const ghost = buildGhost(props);
   const trail = new ThreadTrail();
   const dust = new Dust();
   const ropeGeo = new THREE.CylinderGeometry(0.035, 0.035, 1, 6);
@@ -121,7 +124,7 @@ async function main(): Promise<void> {
     controller.setSlideEnabled(true);
     world.step();
     // Gli oggetti di Spool passano alla scena nuova (add li toglie da quella vecchia).
-    scene.add(sun, sun.target, model.root, trail.mesh, rope, dust.points);
+    scene.add(sun, sun.target, model.root, ghost.root, trail.mesh, rope, dust.points);
     return { index, scene, world, level, body, collider, controller };
   }
 
@@ -145,6 +148,9 @@ async function main(): Promise<void> {
 
   let mode: Mode = 'title';
   let save = readSave(localStorage);
+  /** Il giro migliore di ogni livello, da rivedere come fantasma; si registra quello in corso. */
+  const ghosts = readGhosts(localStorage);
+  const recorder = new GhostRecorder();
   const pos = stage.level.spawn.clone();
   const respawnPoint = stage.level.spawn.clone();
   let move = restState();
@@ -162,12 +168,15 @@ async function main(): Promise<void> {
 
   const recordText = (index: number): string => {
     const r = recordOf(save, index);
-    return r.bestTime === null ? '' : `Record ${formatTime(r.bestTime)} · bottoni ${r.bestButtons}`;
+    if (r.bestTime === null) return '';
+    const medal = medalFor(r.bestTime, LEVELS[index]!.medals);
+    const prefix = medal ? `${MEDAL_NAMES[medal]} · ` : '';
+    return `${prefix}Record ${formatTime(r.bestTime)} · bottoni ${r.bestButtons}`;
   };
 
   function showMenu(): void {
     hud.renderLevels(
-      LEVELS.map((l, i) => ({ name: l.name, locked: i >= save.unlocked, record: recordText(i) })),
+      LEVELS.map((l, i) => ({ name: l.name, blurb: l.blurb, locked: i >= save.unlocked, record: recordText(i) })),
       (i) => {
         sfx.unlock();
         startLevel(i);
@@ -180,6 +189,7 @@ async function main(): Promise<void> {
     resetRun();
     setMode('playing');
     hud.flash(`${index + 1} · ${LEVELS[index]!.name}`);
+    hud.setLevel(index, LEVELS[index]!.name);
   }
 
   function placePlayer(p: THREE.Vector3): void {
@@ -208,6 +218,8 @@ async function main(): Promise<void> {
     follow.snap(pos);
     simTime = elapsed = 0;
     taken = falls = 0;
+    recorder.reset();
+    recorder.add(0, pos);
     hud.setButtons(0, total);
     hud.setTime(0);
   }
@@ -237,13 +249,21 @@ async function main(): Promise<void> {
 
   function finish(): void {
     sfx.win();
+    const medals = LEVELS[stage.index]!.medals;
+    // Il fantasma è il giro più veloce registrato (chi aveva un record da prima dei fantasmi lo prende al giro dopo).
+    const previous = ghosts[stage.index];
+    if (!previous || elapsed < previous.time) {
+      while (ghosts.length <= stage.index) ghosts.push(null);
+      ghosts[stage.index] = recorder.finish(elapsed);
+      writeGhosts(localStorage, ghosts);
+    }
     save = recordFinish(save, stage.index, elapsed, taken, LEVELS.length);
     writeSave(localStorage, save);
-    hud.setText(
-      'riepilogo',
-      `Tempo ${formatTime(elapsed)} · bottoni ${taken} / ${total} · cadute ${falls}`,
-    );
-    hud.setText('record-fine', recordText(stage.index));
+    const medal = medalFor(elapsed, medals);
+    hud.setSummary(elapsed, taken, total, falls, medal ? MEDAL_NAMES[medal] : '—', medal === 'oro');
+    const next = nextMedal(recordOf(save, stage.index).bestTime, medals);
+    const goal = next ? ` · per ${next.medal === 'bronzo' ? 'il bronzo' : `l'${next.medal}`} sotto ${formatTime(next.limit)}` : '';
+    hud.setText('record-fine', recordText(stage.index) + goal);
     hud.nextButton.hidden = stage.index + 1 >= LEVELS.length;
     showMenu();
     setMode('won');
@@ -383,6 +403,7 @@ async function main(): Promise<void> {
     pos.add(pushOutOfMovers(level, pos, PLAYER_FOOT, PLAYER_RADIUS, platform));
     body.setNextKinematicTranslation(pos);
     world.step();
+    recorder.add(simTime, pos);
 
     for (const c of level.collectibles) {
       if (!c.taken && c.pos.distanceTo(pos) < PICKUP_RADIUS) {
@@ -412,6 +433,22 @@ async function main(): Promise<void> {
     else if (touchesIron(level, pos, PLAYER_FOOT, PLAYER_RADIUS)) respawn(true, true);
   }
 
+  /** Il fantasma corre accanto a Spool con il tempo del giro in corso; sparisce quando il suo giro finisce. */
+  function updateGhost(t: number): void {
+    const run = ghosts[stage.index];
+    const at = run && (mode === 'playing' || mode === 'paused') ? ghostAt(run, elapsed) : null;
+    ghost.root.visible = at !== null;
+    if (!run || !at) return;
+    const ahead = ghostAt(run, elapsed + 0.1) ?? at;
+    const vx = (ahead.x - at.x) * 10;
+    const vy = (ahead.y - at.y) * 10;
+    const vz = (ahead.z - at.z) * 10;
+    const speed = Math.hypot(vx, vz);
+    ghost.root.position.set(at.x, at.y, at.z);
+    if (speed > 0.6) ghost.root.rotation.y = Math.atan2(vx, vz);
+    animateSpool(ghost, t, speed, vy, Math.abs(vy) < 0.5, 0);
+  }
+
   function updateVisuals(dt: number, t: number): void {
     const level = stage.level;
     model.root.position.copy(pos);
@@ -425,6 +462,7 @@ async function main(): Promise<void> {
       facing += diff * (1 - Math.exp(-dt * 14));
     }
     model.root.rotation.y = facing;
+    updateGhost(t);
     squash = Math.max(0, squash - dt * 1.6);
     animateSpool(model, t, speed, swing ? swing.vel.y : move.vy, grounded && !swing, squash);
     trail.update(new THREE.Vector3(pos.x, pos.y - PLAYER_FOOT + 0.04, pos.z), dt, probeGround, TABLE_Y + 0.03);

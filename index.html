@@ -11,9 +11,9 @@
     <canvas id="scena" aria-label="Il gioco"></canvas>
 
     <div id="hud" hidden>
-      <div class="hud-bottoni" aria-live="polite"><span class="icona-bottone" aria-hidden="true"></span><span id="conta-bottoni">0 / 0</span></div>
-      <div class="hud-tempo" id="tempo">0:00</div>
-      <div class="hud-suggerimento" id="suggerimento" hidden>E · lancia il filo</div>
+      <div class="hud-pillola hud-bottoni" aria-live="polite"><span class="icona-bottone" aria-hidden="true"></span><span id="conta-bottoni">0 / 0</span></div>
+      <div class="hud-pillola hud-tempo"><span class="icona-tempo" aria-hidden="true"></span><span id="tempo">0:00</span></div>
+      <div class="hud-suggerimento" id="suggerimento" hidden><span class="suggerimento-voce"><kbd>E</kbd>lancia il filo</span></div>
       <div class="hud-avviso" id="avviso" aria-live="polite"></div>
 
       <!-- Comandi per il tocco: si vedono solo giocando col dito (classe `modo-tocco` sul documento). -->
@@ -31,44 +31,60 @@
       </div>
     </div>
 
-    <section class="schermata" id="titolo">
-      <h1>Spool</h1>
-      <p class="sottotitolo">Un rocchetto di filo nella sartoria gigante. Raggiungi il ditale d'oro.</p>
-      <div id="livelli" class="livelli" aria-label="Livelli"><button class="bottone" disabled>Caricamento…</button></div>
-      <dl class="comandi comandi-tastiera">
-        <dt>WASD / frecce</dt><dd>muoviti</dd>
-        <dt>Mouse</dt><dd>gira la camera</dd>
-        <dt>Spazio</dt><dd>salta</dd>
-        <dt>Maiusc</dt><dd>corri</dd>
-        <dt>E / clic</dt><dd>lancia o stacca il filo dagli spilli</dd>
-        <dt>R</dt><dd>torna all'ultimo ditale</dd>
-        <dt>Gamepad</dt><dd>A salta · X filo · RT corri</dd>
-      </dl>
-      <dl class="comandi comandi-tocco">
-        <dt>Pollice a sinistra</dt><dd>muoviti; fino al bordo corri</dd>
-        <dt>Dito a destra</dt><dd>gira la camera</dd>
-        <dt>Salta</dt><dd>salta (tieni premuto: più in alto)</dd>
-        <dt>Filo</dt><dd>lancia o stacca il filo dagli spilli</dd>
-        <dt>↺</dt><dd>torna all'ultimo ditale</dd>
-      </dl>
-      <button class="bottone secondario piccolo" data-sfocatura aria-pressed="true">Sfondo sfocato: sì</button>
+    <section class="schermata schermata-titolo" id="titolo">
+      <div class="titolo-arte" aria-hidden="true"></div>
+      <div class="titolo-pannello">
+        <header class="marchio">
+          <h1>Spool</h1>
+          <p class="sottotitolo">Un rocchetto di filo nella sartoria gigante. Raggiungi il ditale d'oro.</p>
+        </header>
+        <div id="livelli" class="livelli" aria-label="Livelli"><button class="scheda-livello" disabled>Caricamento…</button></div>
+        <details class="guida">
+          <summary>Comandi</summary>
+          <dl class="comandi comandi-tastiera">
+            <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>muoviti (anche le frecce)</dd>
+            <dt><kbd>Mouse</kbd></dt><dd>gira la camera</dd>
+            <dt><kbd>Spazio</kbd></dt><dd>salta (tieni premuto: più in alto)</dd>
+            <dt><kbd>Maiusc</kbd></dt><dd>corri</dd>
+            <dt><kbd>E</kbd><kbd>clic</kbd></dt><dd>lancia o stacca il filo dagli spilli</dd>
+            <dt><kbd>R</kbd></dt><dd>torna all'ultimo ditale</dd>
+            <dt><kbd>Gamepad</kbd></dt><dd>A salta · X filo · RT corri</dd>
+          </dl>
+          <dl class="comandi comandi-tocco">
+            <dt>Pollice a sinistra</dt><dd>muoviti; fino al bordo corri</dd>
+            <dt>Dito a destra</dt><dd>gira la camera</dd>
+            <dt>Salta</dt><dd>salta (tieni premuto: più in alto)</dd>
+            <dt>Filo</dt><dd>lancia o stacca il filo dagli spilli</dd>
+            <dt>↺</dt><dd>torna all'ultimo ditale</dd>
+          </dl>
+        </details>
+        <button class="bottone secondario piccolo" data-sfocatura aria-pressed="true">Sfondo sfocato: sì</button>
+      </div>
     </section>
 
     <section class="schermata" id="pausa" hidden>
-      <h2>Pausa</h2>
-      <button id="riprendi" class="bottone">Riprendi</button>
-      <button class="bottone secondario" data-menu>Livelli</button>
-      <button class="bottone secondario piccolo" data-sfocatura aria-pressed="true">Sfondo sfocato: sì</button>
+      <div class="cartellino">
+        <h2>Pausa</h2>
+        <p class="cartellino-sotto" id="pausa-livello"></p>
+        <div class="pila">
+          <button id="riprendi" class="bottone">Riprendi</button>
+          <button class="bottone secondario" data-menu>Livelli</button>
+          <button class="bottone secondario piccolo" data-sfocatura aria-pressed="true">Sfondo sfocato: sì</button>
+        </div>
+      </div>
     </section>
 
     <section class="schermata" id="vittoria" hidden>
-      <h2>Ditale d'oro!</h2>
-      <p id="riepilogo"></p>
-      <p class="record" id="record-fine"></p>
-      <div class="azioni">
-        <button id="successivo" class="bottone">Livello successivo</button>
-        <button id="ancora" class="bottone secondario">Gioca ancora</button>
-        <button class="bottone secondario" data-menu>Livelli</button>
+      <div class="cartellino cartellino-vittoria">
+        <div class="vittoria-arte" aria-hidden="true"></div>
+        <h2>Ditale d'oro!</h2>
+        <dl class="statistiche" id="riepilogo"></dl>
+        <p class="record" id="record-fine"></p>
+        <div class="azioni">
+          <button id="successivo" class="bottone">Livello successivo</button>
+          <button id="ancora" class="bottone secondario">Gioca ancora</button>
+          <button class="bottone secondario" data-menu>Livelli</button>
+        </div>
       </div>
     </section>
 

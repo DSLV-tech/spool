@@ -48,3 +48,21 @@ export function animateSpool(m: PlayerModel, t: number, speed: number, vy: numbe
   m.body.scale.set(1 / Math.sqrt(stretch), stretch, 1 / Math.sqrt(stretch));
   m.body.position.y = grounded ? Math.abs(Math.sin(phase)) * 0.05 * walk : 0;
 }
+
+/** Il fantasma del giro migliore: uno Spool trasparente e un po' azzurro, senza ombra. */
+export function buildGhost(props: Props): PlayerModel {
+  const ghost = buildSpool(props);
+  ghost.root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    o.castShadow = o.receiveShadow = false;
+    const material = (o.material as THREE.MeshStandardMaterial).clone();
+    material.transparent = true;
+    material.opacity = 0.35;
+    material.depthWrite = false;
+    material.emissive = new THREE.Color('#6fa8ff');
+    material.emissiveIntensity = 0.5;
+    o.material = material;
+  });
+  ghost.root.visible = false;
+  return ghost;
+}

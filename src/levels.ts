@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d';
 import { Builder, swing, TABLE_Y, type Level } from './level';
 import { liftWave, type LiftTiming } from './logic/lift';
+import type { MedalTimes } from './logic/medals';
 import type { Props } from './props';
 import { threadTexture } from './textures';
 
@@ -255,13 +256,17 @@ function stiro(b: Builder): void {
 
 export interface LevelDef {
   name: string;
+  /** Una riga per la scheda del livello nel menu. */
+  blurb: string;
+  /** Secondi per oro, argento e bronzo (il bot ci mette 39, 58 e 42 s). */
+  medals: MedalTimes;
   build(b: Builder): void;
 }
 
 export const LEVELS: LevelDef[] = [
-  { name: 'La sartoria', build: sartoria },
-  { name: 'La macchina da cucire', build: macchina },
-  { name: "L'asse da stiro", build: stiro },
+  { name: 'La sartoria', blurb: 'Rocchetti, metro a nastro e spilli', medals: [50, 65, 100], build: sartoria },
+  { name: 'La macchina da cucire', blurb: "L'ago, la stoffa e il bottone-ascensore", medals: [75, 95, 150], build: macchina },
+  { name: "L'asse da stiro", blurb: 'Il ferro caldo, il vapore e le mollette', medals: [55, 70, 105], build: stiro },
 ];
 
 export function buildLevel(index: number, R: Rapier, world: RAPIER.World, scene: THREE.Scene, props: Props): Level {

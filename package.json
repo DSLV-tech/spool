@@ -8,7 +8,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "models": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P blender/build_props.py && node blender/compress.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "immagini": "node scripts/immagini.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d": "^0.21.0",
