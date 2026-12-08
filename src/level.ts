@@ -936,6 +936,7 @@ export class Builder {
       this.solid(at.x + 24, y0 + 31, at.z, 7, 20, 8); // colonna
       this.solid(at.x - 2, y0 + 50, at.z, 28, 6.5, 7); // braccio
       this.solid(at.x - 30, y0 + 42, at.z, 6, 11, 7); // testa
+      this.solid(at.x - 32, y0 + 11.1, at.z, 3, 0.1, 5); // piastra dell'ago: 0,2 sopra il piano, si sale col passo
       const spoolBottom = y0 + 56.5;
       const spoolTop = y0 + 64.2;
       this.world.createCollider(

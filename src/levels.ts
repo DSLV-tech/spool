@@ -138,9 +138,9 @@ function macchina(b: Builder): void {
   b.buttonStack(0, 0, 3.08, 3.6, 0.7);
   b.buttonStack(-12, 0, 3.08, 3.6, 0.7);
   for (const x of [5, 0, -6, -12, -18]) b.collectible(x, x === 0 || x === -12 ? 5 : 4.2, 0);
-  b.needle(-32, 0, 3.1, 10, 0.7);
+  b.needle(-32, 0, 3.2, 10, 0.7); // la punta arriva sulla piastra
   b.collectible(-28, 4.2, 0);
-  b.checkpoint(-34.2, 3, 0);
+  b.checkpoint(-34.2, 3.2, 0); // sulla piastra dell'ago
 
   // 4. L'ascensore: un bottone infilato su un filo teso, dal piano di lavoro fin sopra la testa.
   // Sosta 3 s in basso (per salirci), sale in 4 s, sosta 2,5 s in cima (per scendere), torna giù in 3,5 s:

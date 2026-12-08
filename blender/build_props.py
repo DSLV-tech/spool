@@ -390,7 +390,9 @@ def macchina():
         box((14.4, 16.4, 0.7), (24, 0, 18), M["oro"]),
         box((14.4, 16.4, 0.7), (24, 0, 22), M["oro"]),
         box((40, 14.3, 0.5), (-4, 0, 55.2), M["oro"]),
-        box((6, 10, 1.2), (-32, 0, 11.6), M["acciaio"], 0.3),  # piastra dell'ago
+        # Piastra dell'ago: a filo del piano come su una macchina vera, sporge di 0,2 (prima 1,2, e Spool la
+        # attraversava). Il livello 2 le dà un collider (Builder.sewingMachine).
+        box((6, 10, 0.4), (-32, 0, 11.0), M["acciaio"], 0.08),
     ]
     # Volano con raggi.
     rim = None
