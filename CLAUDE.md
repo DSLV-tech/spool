@@ -26,7 +26,7 @@ L'immagine di concept (fatta con Gemini) è `docs/concept-v1.png`; lo stack è d
 ```bash
 npm install
 npm run dev          # Vite su http://localhost:5173 (nella sessione originale: porta 5179)
-npm test             # Vitest: logica pura (movimento, pendolo, vapore, scia, salvataggio, impostazioni, risoluzione, ascensore, unione degli oggetti, levetta) — 33 test
+npm test             # Vitest: logica pura (movimento, pendolo, vapore, scia, salvataggio, impostazioni, risoluzione, ascensore, unione degli oggetti, levetta, spinta fuori dai pezzi mobili) — 37 test
 npm run test:e2e     # Playwright: il bot gioca i 3 livelli in fila — webServer su porta 5180
 npm run build        # tsc --noEmit + vite build in dist/
 npm run models       # Blender headless: rigenera public/models/props.glb e i render in blender/renders/
@@ -101,7 +101,11 @@ Stato alla consegna: unit test, e2e e build passano. Il bot finisce tutti i live
    e ferro dipendono solo dal tempo, così una ripartenza rifà la stessa sequenza e il bot è deterministico.
 4. **Pointer lock in ritardo**: la richiesta è asincrona; se arriva quando non si gioca più, il gestore di
    `pointerlockchange` lo rilascia, altrimenti i pulsanti del menu non si cliccano.
-5. Il fondo del cesto sta a `TABLE_Y + 0.5`, sopra gli spilli sparsi sul tavolo.
+5. **I pezzi mobili non spingono da soli.** Il character controller di Rapier ferma Spool quando è lui a
+   muoversi, ma non lo spinge fuori se è un collider spostato con `setTranslation` a entrargli dentro: da lì
+   lo si attraversa (il manico del ferro). Dopo il movimento `pushOutOfMovers` (logica in `src/logic/push.ts`)
+   lo rimette fuori, o sopra se ha i piedi appena sotto la cima. Vale per ogni pezzo di `movers`.
+6. Il fondo del cesto sta a `TABLE_Y + 0.5`, sopra gli spilli sparsi sul tavolo.
 
 ## Bot di collaudo
 

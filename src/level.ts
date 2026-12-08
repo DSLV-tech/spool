@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d';
 import { restyle, type Props } from './props';
 import { mergeStatic } from './merge';
+import { pushOut } from './logic/push';
 import {
   fabricTexture,
   puffTexture,
@@ -1037,6 +1038,33 @@ export function isMovingGround(level: Level, ground: RAPIER.Collider): boolean {
     level.movers.some((m) => m.parts.some((p) => p.collider.handle === ground.handle)) ||
     level.rotators.some((r) => r.collider.handle === ground.handle)
   );
+}
+
+/**
+ * Di quanto spingere Spool (centro `pos`, piedi e testa a `foot` dal centro) perché esca dai pezzi delle
+ * piattaforme mobili in cui è finito, tranne `ignore` (quella su cui sta in piedi). I pezzi si spostano a
+ * teletrasporto e il character controller non spinge fuori: senza questo il manico del ferro, arrivando
+ * addosso a Spool, gli finiva dentro e da lì lo si attraversava.
+ */
+export function pushOutOfMovers(
+  level: Level,
+  pos: THREE.Vector3,
+  foot: number,
+  radius: number,
+  ignore: RAPIER.Collider | null,
+): THREE.Vector3 {
+  const total = new THREE.Vector3();
+  for (const mover of level.movers) {
+    for (const { collider } of mover.parts) {
+      if (collider.handle === ignore?.handle) continue;
+      const half = collider.halfExtents();
+      if (!half) continue;
+      const here = pos.clone().add(total);
+      const push = pushOut(here, radius, here.y - foot, here.y + foot, { center: collider.translation(), half });
+      total.set(total.x + push.x, total.y + push.y, total.z + push.z);
+    }
+  }
+  return total;
 }
 
 /** Vero se Spool tocca un ferro caldo da sotto il bordo della scocca (chi ci sta sopra non si scotta). */

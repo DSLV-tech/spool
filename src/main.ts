@@ -7,7 +7,7 @@ import { formatTime, Hud } from './hud';
 import type { BotApi } from './dev/bot';
 import { Input } from './input';
 import { Props } from './props';
-import { TABLE_Y, groundCarry, isMovingGround, steamAt, touchesIron, touchesNeedle, updateLevel, type Anchor, type Level } from './level';
+import { TABLE_Y, groundCarry, isMovingGround, pushOutOfMovers, steamAt, touchesIron, touchesNeedle, updateLevel, type Anchor, type Level } from './level';
 import { buildLevel, LEVELS } from './levels';
 import { DEFAULT_MOVE, restState, stepMovement } from './logic/movement';
 import { readSave, recordFinish, recordOf, writeSave } from './logic/save';
@@ -379,6 +379,8 @@ async function main(): Promise<void> {
       }
     }
 
+    // Un pezzo mobile (il manico del ferro) che arriva addosso a Spool lo spinge via invece di inghiottirlo.
+    pos.add(pushOutOfMovers(level, pos, PLAYER_FOOT, PLAYER_RADIUS, platform));
     body.setNextKinematicTranslation(pos);
     world.step();
 
