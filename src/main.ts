@@ -71,7 +71,8 @@ async function main(): Promise<void> {
   // reggono i 60 fps; se il frame rallenta si scende. Su una GPU integrata a 2× pieni si andava a 16 fps.
   const resolution = new DynamicResolution({ max: Math.min(devicePixelRatio, 2) });
   renderer.setPixelRatio(resolution.pixelRatio);
-  renderer.setSize(innerWidth, innerHeight);
+  // La misura del canvas la decide il CSS (sempre a tutto schermo): qui si adegua solo il disegno, vedi `fit`.
+  renderer.setSize(innerWidth, innerHeight, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -638,13 +639,22 @@ async function main(): Promise<void> {
   addEventListener('keydown', (e) => {
     if (e.code === 'Escape' && mode === 'playing' && !document.pointerLockElement) setMode('paused');
   });
-  addEventListener('resize', () => {
-    camera.aspect = innerWidth / innerHeight;
+  // Si misura il canvas, non la finestra: girando il telefono `resize` può arrivare prima che innerWidth e
+  // innerHeight siano aggiornati (o non arrivare), e un canvas rimasto della misura vecchia lascia scoperto
+  // lo sfondo della pagina. Il ResizeObserver scatta a layout fatto, a ogni cambio di misura.
+  let view = { width: innerWidth, height: innerHeight };
+  const fit = (): void => {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (width === 0 || height === 0) return;
+    view = { width, height };
+    camera.aspect = width / height;
     camera.fov = verticalFov(camera.aspect);
     camera.updateProjectionMatrix();
-    renderer.setSize(innerWidth, innerHeight);
-    fx.setSize(innerWidth, innerHeight);
-  });
+    renderer.setSize(width, height, false);
+    fx.setSize(width, height);
+  };
+  new ResizeObserver(fit).observe(canvas);
 
   // Inquadratura del titolo: la camera gira piano attorno al rocchetto di partenza.
   follow.snap(pos);
@@ -657,7 +667,7 @@ async function main(): Promise<void> {
     const ratio = resolution.update(frame);
     if (ratio !== null) {
       renderer.setPixelRatio(ratio);
-      fx.setSize(innerWidth, innerHeight);
+      fx.setSize(view.width, view.height);
     }
     const t = now / 1000;
     input.poll();
