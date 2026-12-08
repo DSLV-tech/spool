@@ -194,20 +194,21 @@ function stiro(b: Builder): void {
   b.level.startYaw = 0; // si guarda verso -z
 
   // 1. Il cesto dei gomitoli: tondi, ci si sta in piedi solo in cima. Poggiano sul fondo del cesto,
-  // abbastanza largo da contenerli; tra un gomitolo e l'altro si cade.
+  // abbastanza largo da contenerli; tra un gomitolo e l'altro si cade. Tre gomitoli grossi quasi in fila
+  // (prima erano quattro più piccoli a zigzag, con salti in diagonale difficili da misurare).
   b.spool(0, 0, -3, 2.5);
-  b.basket(0.3, -14.3, 10.4, -4.5);
-  b.yarnBall(0, -7.2, -3.4, 2.3);
-  b.yarnBall(2.2, -12, -3, 2.5);
-  b.yarnBall(-1.6, -16.6, -2.8, 2.6);
-  b.yarnBall(1, -21.4, -2.6, 2.7);
-  b.collectible(0, -2.6, -7.2);
-  b.collectible(1.1, -1, -9.6);
-  b.collectible(-1.6, -1.8, -16.6);
-  b.collectible(1, -1.6, -21.4);
+  // L'ultimo è il più alto: da lì alla spugna (cima a -1,2) si sale poco.
+  b.basket(0.3, -14.3, 10.6, -4.5);
+  b.yarnBall(0, -7.8, -2.8, 2.6);
+  b.yarnBall(0.9, -13.7, -2.5, 2.75);
+  b.yarnBall(-0.6, -19.6, -2, 3);
+  b.collectible(0, -1.8, -7.8);
+  b.collectible(0.45, -1.2, -10.75);
+  b.collectible(-0.6, -1, -19.6);
+  b.collectible(-0.3, -0.4, -23.7);
 
   // 2. La spugna rilancia fin sopra l'asse da stiro.
-  b.sponge(0, -27.6, -1.2, 2.2, 21);
+  b.sponge(0, -27.6, -1.2, 2.4, 21);
   b.collectible(0, 4, -27.6);
 
   // 3. L'asse da stiro, con il ferro caldo che va e viene: ci si sale sopra, davanti scotta.
@@ -248,11 +249,12 @@ function stiro(b: Builder): void {
   b.collectible(0, 15.2, -120.5);
 
   // 7. La staffetta dei ferri: un secondo asse con due ferri in fase opposta. Quando il primo arriva in
-  // fondo, il secondo è all'inizio della sua corsa, a un passo: si salta oltre il manico dall'uno all'altro.
+  // fondo, il secondo è all'inizio della sua corsa e i due ponti si toccano (si sovrappongono di mezza unità):
+  // si passa dall'uno all'altro anche camminando. Lenti (0,6): restano accostati più a lungo.
   // Il ponte del ferro (12 + 1,75) è alla quota della pila (13,6): dalla pila ci si sale quasi in piano.
   b.ironingBoard(0, -123, -177, 2.5, 12);
-  b.iron(v(0, 12, -135), v(0, 0, 9), 0.75, Math.PI / 2); // da -126 a -144
-  b.iron(v(0, 12, -160), v(0, 0, 9), 0.75, -Math.PI / 2); // da -151 a -169, al contrario
+  b.iron(v(0, 12, -135), v(0, 0, 9), 0.6, Math.PI / 2); // da -126 a -144
+  b.iron(v(0, 12, -159.25), v(0, 0, 9.75), 0.6, -Math.PI / 2); // da -149,5 a -169, al contrario
   // Sul primo ferro i bottoni stanno di lato: indicano la corsia accanto al manico, da cui si passa al secondo.
   b.collectible(1.6, 15.3, -133);
   b.collectible(1.6, 15.3, -140);

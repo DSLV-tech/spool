@@ -244,15 +244,13 @@ const ironZ = (s: BotState, i: number) => s.movers[i]![2]!;
 
 const stiro = (): Step[] => [
   { kind: 'walk', label: 'bordo del rocchetto', to: [0, -1.8], tol: 0.3 },
-  { kind: 'jump', label: 'primo gomitolo', to: [0, -7.2], at: 9, land: 2.2 },
-  { kind: 'walk', label: 'cima del primo gomitolo', to: [0, -7.2], tol: 0.35 },
-  { kind: 'jump', label: 'secondo gomitolo', to: [2.2, -12], at: 9, run: true, land: 2.2 },
-  { kind: 'walk', label: 'cima del secondo gomitolo', to: [2.2, -12], tol: 0.35 },
-  { kind: 'jump', label: 'terzo gomitolo', to: [-1.6, -16.6], at: 9, run: true, land: 2.2 },
-  { kind: 'walk', label: 'cima del terzo gomitolo', to: [-1.6, -16.6], tol: 0.35 },
-  { kind: 'jump', label: 'quarto gomitolo', to: [1, -21.4], at: 9, run: true, land: 2.2 },
-  { kind: 'walk', label: 'cima del quarto gomitolo', to: [1, -21.4], tol: 0.35 },
-  { kind: 'walk', label: 'bordo del quarto gomitolo', to: [0.7, -23], tol: 0.3 },
+  { kind: 'jump', label: 'primo gomitolo', to: [0, -7.8], at: 9, land: 2.2 },
+  { kind: 'walk', label: 'cima del primo gomitolo', to: [0, -7.8], tol: 0.35 },
+  { kind: 'jump', label: 'secondo gomitolo', to: [0.9, -13.7], at: 9, run: true, land: 2.2 },
+  { kind: 'walk', label: 'cima del secondo gomitolo', to: [0.9, -13.7], tol: 0.35 },
+  { kind: 'jump', label: 'terzo gomitolo', to: [-0.6, -19.6], at: 9, run: true, land: 2.2 },
+  { kind: 'walk', label: 'cima del terzo gomitolo', to: [-0.6, -19.6], tol: 0.35 },
+  { kind: 'walk', label: 'bordo del terzo gomitolo', to: [-0.5, -21.8], tol: 0.25 },
   { kind: 'jump', label: 'spugna', to: [0, -27.6], at: 9, run: true, land: 2 },
   { kind: 'land', label: 'rimbalzo sull\'asse da stiro', to: [0, -33.5], land: 2.5, run: true },
   { kind: 'walk', label: 'inizio dell\'asse', to: [0, -33.5] },
@@ -287,7 +285,7 @@ const stiro = (): Step[] => [
   { kind: 'land', label: 'ultima pila', to: [0, -117], land: 2.4 },
   { kind: 'walk', label: 'bottone sulla pila', to: [0, -120.5] },
   { kind: 'walk', label: 'bordo della pila', to: [0, -121.5], tol: 0.25 },
-  // La staffetta: il primo ferro va da -126 a -144, il secondo da -151 a -169, in fase opposta.
+  // La staffetta: il primo ferro va da -126 a -144, il secondo da -149,5 a -169, in fase opposta.
   { kind: 'wait', label: 'attesa del primo ferro', hold: [0, -121.5], until: (s) => ironZ(s, 1) > -126.4 },
   { kind: 'jump', label: 'sopra il primo ferro', to: onIron(2, 1), at: 9, land: 1.2 },
   // Il manico è stretto: gli si gira intorno sul ponte del ferro e si aspetta sul bordo dietro.

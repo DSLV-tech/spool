@@ -106,7 +106,10 @@ non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di dis
       L1 rocchetti a scalini da raggio 1,5–1,6 a 2, bottoni mobili da 1,4 a 1,7, ripartenza nuova prima dei
       bottoni sopra il vuoto; L2 metro girevole largo 2 (era 1,6), gradini finali da tre alzate di 1,9–2,0 su
       ditali da 1,1 a quattro ditali da 1,3 con alzate di 1,54. Bot: 39,2 / 58,5 / 42,5 s, medaglie invariate.
-- [ ] Da riprovare a mano: gomitoli del cesto (L3) e staffetta dei ferri (L3), lasciati com'erano
+- [x] L3: tre gomitoli grossi quasi in fila al posto di quattro piccoli a zigzag, l'ultimo più alto (da lì alla
+      spugna si sale poco) e spugna più larga. Staffetta: ferri più lenti (0,6) e ponti che all'incontro si
+      sovrappongono di mezza unità (prima 1 di vuoto), il secondo con la corsa fino a -169. Bot 42,4 s.
+- [ ] Riprovare a mano i tre livelli dopo i ritocchi e, se serve, ritarare le medaglie
 - [x] Ascensore del livello 2: sosta 3 s in basso, sale in 4 s, sosta 2,5 s in cima, scende in 3,5 s
       (`src/logic/lift.ts`). Ciclo da 18 a 13 s, attesa massima da 18 a 10 s, salita da 8 a 4,6 s; prima in
       basso restava un istante. Bot: livello 2 da 74,2 a 57,8 s (arriva durante la sosta, attesa 0 s).
