@@ -101,8 +101,13 @@ non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di dis
       capocchie hanno meno facce. Vertici nella passata delle ombre (contati in Chrome): livello 1 da 1,10 a 0,85 M,
       2 da 1,14 a 0,70, 3 da 1,08 a 0,59, 4 da 1,10 a 0,79; due chiamate in meno. In console `__spool.scene()` e
       `__spool.renderer` per misurare.
-- [ ] Ancora da ridurre, se serve: il bottone del modello ha 1840 triangoli (64 passi del tornio, quattro fori
-      veri) ed è il pezzo più ripetuto; i gruppi uniti coprono tutto il livello e non si escludono mai
+- [x] Bottone del modello più leggero: tornio a 40 passi e fori a 12 lati, da 1840 a 1104 triangoli (−40%; anche
+      i piedi di Spool, da 1884 a 1148). Sulle piattaforme grandi il bordo resta tondo. Indici disegnati per
+      frame (tutte le mesh visibili, misurato solo dopo): 0,80–0,90 M secondo il livello.
+- [ ] Ancora da ridurre, se serve: i gruppi uniti coprono tutto il livello e non si escludono mai
+- [x] HUD su schermi stretti (provato in Chrome da 320 a 1280 px): il nastro degli avvisi scala testo, margini e
+      code e non esce più dallo schermo (a 360 px usciva di 42 px per lato), un avviso lungo va su due righe;
+      il metro del tempo si accorcia e non copre più la latta, il tempo resta al centro del nastro visibile
 
 ## Gioco
 

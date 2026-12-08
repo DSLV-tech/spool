@@ -238,8 +238,10 @@ def bottone(name="bottone"):
         (0.92, 0.135), (0.985, 0.08), (1.0, 0.0), (0.985, -0.08), (0.94, -0.13),
         (0.85, -0.15), (0.0, -0.15),
     ]
-    disc = lathe(name, profile, M["bottone"], steps=64)
-    cutters = [cylinder(0.09, 0.6, x=x, y=y, verts=20) for x in (-0.21, 0.21) for y in (-0.21, 0.21)]
+    # 40 passi e fori a 12 lati: è il pezzo più ripetuto (bottoni da raccogliere, pile, piattaforme, piedi di
+    # Spool); con 64 e 20 erano 1840 triangoli l'uno. Ai bordi lo smussato morbido nasconde gli spigoli.
+    disc = lathe(name, profile, M["bottone"], steps=40)
+    cutters = [cylinder(0.09, 0.6, x=x, y=y, verts=12) for x in (-0.21, 0.21) for y in (-0.21, 0.21)]
     boolean_difference(disc, join(cutters, "fori"))
     return finish(disc, name, angle=50)
 
