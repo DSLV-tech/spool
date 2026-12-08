@@ -108,6 +108,9 @@ non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di dis
 - [x] HUD su schermi stretti (provato in Chrome da 320 a 1280 px): il nastro degli avvisi scala testo, margini e
       code e non esce più dallo schermo (a 360 px usciva di 42 px per lato), un avviso lungo va su due righe;
       il metro del tempo si accorcia e non copre più la latta, il tempo resta al centro del nastro visibile
+- [x] Latta e metro in una riga flessibile (`.hud-cima`) con uno spazio fisso: si sovrapponevano ancora su un telefono
+      vero, non riprodotto in Chrome; ora il metro si accorcia (minimo 120 px) e i due non possono toccarsi.
+      Misurato con "23 / 23" e "12:34": almeno 13 px di distacco da 320 a 430 px
 
 ## Gioco
 

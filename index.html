@@ -12,16 +12,18 @@
 
     <div id="hud" hidden>
       <!-- I bottoni presi finiscono in una scatolina di latta; il tempo scorre su un metro a nastro. -->
-      <div class="hud-latta" id="latta">
-        <span class="latta-dentro" aria-hidden="true"></span>
-        <span class="latta-coperchio" aria-hidden="true"></span>
-        <span class="latta-cade" aria-hidden="true"></span>
-        <span class="latta-corpo"><span class="latta-etichetta" id="conta-bottoni" aria-live="polite">0 / 0</span></span>
-      </div>
-      <div class="hud-metro">
-        <span class="metro-nastro" id="nastro" aria-hidden="true"></span>
-        <span class="metro-tempo" id="tempo">0:00</span>
-        <span class="metro-cassa" aria-hidden="true"></span>
+      <div class="hud-cima">
+        <div class="hud-latta" id="latta">
+          <span class="latta-dentro" aria-hidden="true"></span>
+          <span class="latta-coperchio" aria-hidden="true"></span>
+          <span class="latta-cade" aria-hidden="true"></span>
+          <span class="latta-corpo"><span class="latta-etichetta" id="conta-bottoni" aria-live="polite">0 / 0</span></span>
+        </div>
+        <div class="hud-metro">
+          <span class="metro-nastro" id="nastro" aria-hidden="true"></span>
+          <span class="metro-tempo" id="tempo">0:00</span>
+          <span class="metro-cassa" aria-hidden="true"></span>
+        </div>
       </div>
       <div class="hud-suggerimento" id="suggerimento" hidden><span class="suggerimento-voce"><kbd>E</kbd>lancia il filo</span></div>
       <div class="hud-avviso" id="avviso" aria-live="polite"></div>
