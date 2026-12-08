@@ -15,7 +15,15 @@ import { readSave, recordFinish, recordOf, recordSecret, secretsFound, writeSave
 import { nearestAnchor, swingStep } from './logic/swing';
 import { steamVelocity } from './logic/steam';
 import type { V3 } from './logic/vec';
-import { animateSpool, buildGhost, buildSpool, setSpoolColor, PLAYER_FOOT, PLAYER_HALF_HEIGHT, PLAYER_RADIUS } from './player';
+import {
+  animateSpool,
+  buildDropShadow,
+  buildGhost,
+  buildSpool,
+  placeDropShadow,
+  setSpoolColor,
+  DROP_SHADOW_RANGE,
+  PLAYER_FOOT, PLAYER_HALF_HEIGHT, PLAYER_RADIUS } from './player';
 import { ThreadTrail, type GroundProbe } from './trail';
 import { Dust } from './dust';
 import { PostFx } from './postfx';
@@ -95,6 +103,7 @@ async function main(): Promise<void> {
 
   const model = buildSpool(props);
   const ghost = buildGhost(props);
+  const dropShadow = buildDropShadow();
   const trail = new ThreadTrail();
   const dust = new Dust();
   const bursts = new Bursts();
@@ -128,7 +137,7 @@ async function main(): Promise<void> {
     controller.setSlideEnabled(true);
     world.step();
     // Gli oggetti di Spool passano alla scena nuova (add li toglie da quella vecchia).
-    scene.add(sun, sun.target, model.root, ghost.root, trail.mesh, rope, dust.points, bursts.points);
+    scene.add(sun, sun.target, model.root, dropShadow, ghost.root, trail.mesh, rope, dust.points, bursts.points);
     return { index, scene, world, level, body, collider, controller };
   }
 
@@ -515,6 +524,8 @@ async function main(): Promise<void> {
     squash = Math.max(0, squash - dt * 1.6);
     animateSpool(model, t, speed, swing ? swing.vel.y : move.vy, grounded && !swing, squash);
     trail.update(new THREE.Vector3(pos.x, pos.y - PLAYER_FOOT + 0.04, pos.z), dt, probeGround, TABLE_Y + 0.03);
+    const foot = pos.y - PLAYER_FOOT;
+    placeDropShadow(dropShadow, pos.x, foot, pos.z, probeGround(new THREE.Vector3(pos.x, foot, pos.z), DROP_SHADOW_RANGE));
 
     rope.visible = swing !== null;
     if (swing) {
@@ -706,6 +717,7 @@ async function main(): Promise<void> {
         total,
         falls,
         swinging: swing !== null,
+        dropShadow: dropShadow.visible ? [dropShadow.position.y, dropShadow.scale.x] : null,
         elapsed,
         level: stage.index,
         pixelRatio: renderer.getPixelRatio(),

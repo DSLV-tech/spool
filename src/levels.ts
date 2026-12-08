@@ -28,9 +28,10 @@ function sartoria(b: Builder): void {
 
   // 1. Rocchetti a scalini.
   b.spool(0, 0, 0, 3);
-  b.spool(0, -7.5, 1, 1.6);
-  b.spool(3, -12.5, 2.2, 1.6);
-  b.spool(-0.5, -17.5, 3.2, 1.5);
+  // Cime larghe 4: con il salto in 3D, su rocchetti da 3 si cadeva troppo spesso.
+  b.spool(0, -7.5, 1, 2);
+  b.spool(3, -12.5, 2.2, 2);
+  b.spool(-0.5, -17.5, 3.2, 2);
   b.collectible(0, 2.2, -7.5);
   b.collectible(3, 3.4, -12.5);
   b.collectible(-0.5, 4.4, -17.5);
@@ -45,12 +46,14 @@ function sartoria(b: Builder): void {
   // 2. Il metro a nastro.
   b.ruler(v(-0.5, 3.2, -19), v(-0.5, 3.2, -33));
   for (const z of [-21.5, -25, -28.5, -32]) b.collectible(-0.5, 4.2, z);
-  b.spool(-0.5, -35, 3.2, 2);
+  b.spool(-0.5, -35, 3.2, 2.4);
+  // Ripartenza prima dei bottoni sopra il vuoto: prima, chi cadeva lì rifaceva rocchetti e metro.
+  b.checkpoint(-0.5, 3.2, -34.4);
 
   // 3. Bottoni in movimento sopra il vuoto.
-  b.movingButton(v(0, 3.2, -39.5), v(3, 0, 0), swing(1.2));
-  b.movingButton(v(0, 4.2, -43.5), v(0, 1.4, 0), swing(1.5, 1));
-  b.movingButton(v(0, 3.2, -47.5), v(3, 0, 0), swing(1.2, Math.PI));
+  b.movingButton(v(0, 3.2, -39.5), v(3, 0, 0), swing(1.2), 1.7);
+  b.movingButton(v(0, 4.2, -43.5), v(0, 1.4, 0), swing(1.5, 1), 1.7);
+  b.movingButton(v(0, 3.2, -47.5), v(3, 0, 0), swing(1.2, Math.PI), 1.7);
   b.collectible(0, 5.6, -41.5);
   b.collectible(0, 5.6, -45.5);
 
@@ -113,7 +116,7 @@ function macchina(b: Builder): void {
   b.spool(-56, 26, -3, 3);
   b.spool(-49.5, 26, -2.5, 1.5);
   b.collectible(-49.5, -1.3, 26);
-  b.rotatingRuler(v(-40, -2, 26), 15, 0.55);
+  b.rotatingRuler(v(-40, -2, 26), 15, 0.55, 0, 2);
   // Sul metro, a metà braccio: li raccoglie chi resta a bordo mentre gira da -x verso +z e +x.
   b.collectible(-40, -0.8, 32);
   b.collectible(-35.8, -0.8, 30.2);
@@ -174,11 +177,10 @@ function macchina(b: Builder): void {
   b.collectible(-6, 49.8, 3);
   b.collectible(-6, 49.8, -3);
 
-  // 6. Gradini di ditali fino al rocchetto sulla macchina, e il ditale d'oro in cima.
-  b.thimble(2, 0, 48.5, 50.4, 1.1);
-  b.thimble(5.4, 0, 48.5, 52.3, 1.1);
-  b.thimble(8.8, 0, 48.5, 54.2, 1.1);
-  b.collectible(5.4, 53.6, 0);
+  // 6. Gradini di ditali fino al rocchetto sulla macchina (cima a 56,2), e il ditale d'oro in cima.
+  // Cinque alzate da ~1,5: con tre da 1,9 e l'ultima da 2,0 si saltava quasi al limite (2,25), su ditali stretti.
+  for (const [i, x] of [0.5, 3.5, 6.5, 9.5].entries()) b.thimble(x, 0, 48.5, 48.5 + (i + 1) * 1.54, 1.3);
+  b.collectible(6.5, 54.2, 0);
   b.goal(14, 56.2, 0);
 }
 

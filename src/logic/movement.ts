@@ -22,12 +22,12 @@ export const DEFAULT_MOVE: MoveParams = {
   walkSpeed: 6,
   runSpeed: 9,
   accelGround: 60,
-  accelAir: 18,
+  accelAir: 30,
   gravity: 32,
   jumpSpeed: 12,
   jumpCut: 0.45,
-  coyoteTime: 0.12,
-  jumpBuffer: 0.12,
+  coyoteTime: 0.15,
+  jumpBuffer: 0.15,
   maxFall: 40,
 };
 

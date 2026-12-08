@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { restyle, type Props } from './props';
-import { threadTexture } from './textures';
+import { glowTexture, threadTexture } from './textures';
 
 export const PLAYER_HALF_HEIGHT = 0.35;
 export const PLAYER_RADIUS = 0.4;
@@ -47,6 +47,33 @@ export function animateSpool(m: PlayerModel, t: number, speed: number, vy: numbe
   const stretch = grounded ? 1 - squash : THREE.MathUtils.clamp(1 + vy * 0.012, 0.85, 1.15);
   m.body.scale.set(1 / Math.sqrt(stretch), stretch, 1 / Math.sqrt(stretch));
   m.body.position.y = grounded ? Math.abs(Math.sin(phase)) * 0.05 * walk : 0;
+}
+
+/** Quanto in basso cerca il terreno l'ombra sotto i piedi: più giù non si disegna. */
+export const DROP_SHADOW_RANGE = 30;
+
+/**
+ * Ombra tonda proprio sotto Spool, per capire dove si atterra. Il sole basso in controluce proietta l'ombra
+ * vera lunga e di lato: in aria non dice nulla sul punto d'arrivo. Si posa con `placeDropShadow`.
+ */
+export function buildDropShadow(): THREE.Mesh {
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: glowTexture(), color: '#2a160c', transparent: true, depthWrite: false }),
+  );
+  mesh.renderOrder = 1;
+  mesh.visible = false;
+  return mesh;
+}
+
+/** Mette l'ombra a quota `groundY` sotto i piedi (`null`: niente sotto): più si è in alto, più è piccola e chiara. */
+export function placeDropShadow(shadow: THREE.Mesh, x: number, footY: number, z: number, groundY: number | null): void {
+  shadow.visible = groundY !== null;
+  if (groundY === null) return;
+  const k = 1 - Math.min(1, (footY - groundY) / DROP_SHADOW_RANGE);
+  shadow.position.set(x, groundY + 0.03, z);
+  shadow.scale.setScalar(1.3 + 0.5 * k);
+  (shadow.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.5 * k;
 }
 
 /** Il fantasma del giro migliore: uno Spool trasparente e un po' azzurro, senza ombra. */

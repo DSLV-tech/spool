@@ -99,6 +99,14 @@ non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di dis
 ## Gioco
 
 - [ ] Provare a mano i tre livelli con tastiera e mouse (mai fatto) e tarare difficoltà e tempi
+- [x] Primo giro a mano (8/12/2026): tutti difficili ma fattibili. Aiuti generali: ombra tonda sotto Spool
+      (`buildDropShadow` in `src/player.ts`: il sole in controluce non dice dove si atterra), più controllo in
+      aria (`accelAir` da 18 a 30), coyote time e buffer del salto da 0,12 a 0,15 s. Il bot passa ancora.
+- [x] Passaggi più duri, scelti dalla geometria dei salti (salto massimo 2,25 in alto, ~6,7 in lungo di corsa):
+      L1 rocchetti a scalini da raggio 1,5–1,6 a 2, bottoni mobili da 1,4 a 1,7, ripartenza nuova prima dei
+      bottoni sopra il vuoto; L2 metro girevole largo 2 (era 1,6), gradini finali da tre alzate di 1,9–2,0 su
+      ditali da 1,1 a quattro ditali da 1,3 con alzate di 1,54. Bot: 39,2 / 58,5 / 42,5 s, medaglie invariate.
+- [ ] Da riprovare a mano: gomitoli del cesto (L3) e staffetta dei ferri (L3), lasciati com'erano
 - [x] Ascensore del livello 2: sosta 3 s in basso, sale in 4 s, sosta 2,5 s in cima, scende in 3,5 s
       (`src/logic/lift.ts`). Ciclo da 18 a 13 s, attesa massima da 18 a 10 s, salita da 8 a 4,6 s; prima in
       basso restava un istante. Bot: livello 2 da 74,2 a 57,8 s (arriva durante la sosta, attesa 0 s).
