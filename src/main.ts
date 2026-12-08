@@ -742,7 +742,8 @@ async function main(): Promise<void> {
       },
     };
     const { runBot } = await import('./dev/bot');
-    Object.assign(window, { __spool: { ...api, bot: (index = 0) => runBot(api, index) } });
+    // Scena e renderer servono a misurare dalla console (chiamate di disegno, ombre), non al bot.
+    Object.assign(window, { __spool: { ...api, scene: () => stage.scene, renderer, bot: (index = 0) => runBot(api, index) } });
   }
 }
 

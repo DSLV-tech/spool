@@ -97,7 +97,12 @@ non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di dis
 - [x] Bottoni da raccogliere in un solo `InstancedMesh` per livello (`Level.coins`, `poseCoins`): i presi vanno a
       scala zero. Chiamate per frame misurate in Chrome (tutte le passate, ombre comprese): livello 1 da 202 a 164,
       2 da 179 a 151, 3 da 247 a 214, 4 da 184 a 156. Tempi del bot invariati.
-- [ ] Ancora da ridurre, se serve: la passata delle ombre
+- [x] Passata delle ombre: gli spilli sparsi sul tavolo (fino a 900, più le capocchie) non fanno più ombra e le
+      capocchie hanno meno facce. Vertici nella passata delle ombre (contati in Chrome): livello 1 da 1,10 a 0,85 M,
+      2 da 1,14 a 0,70, 3 da 1,08 a 0,59, 4 da 1,10 a 0,79; due chiamate in meno. In console `__spool.scene()` e
+      `__spool.renderer` per misurare.
+- [ ] Ancora da ridurre, se serve: il bottone del modello ha 1840 triangoli (64 passi del tornio, quattro fori
+      veri) ed è il pezzo più ripetuto; i gruppi uniti coprono tutto il livello e non si escludono mai
 
 ## Gioco
 

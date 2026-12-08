@@ -149,7 +149,7 @@ fissi. Un percorso per livello (`sartoria`, `macchina`, `stiro`, `scatola`); tap
 `land`. Nella console del browser con `npm run dev`: `__spool.bot(0)` … `bot(3)`. Restituisce
 esito, tempo, bottoni, cadute, tappa fallita, bottoni mancanti e un diario delle tappe (per le oscillazioni
 anche il punto più basso, utile per piazzare i bottoni). Altri hook: `state()`, `start(livello)`,
-`teleport(x, y, z)`, `step(n)`, `drive(...)`, `press('jump' | 'thread')`.
+`teleport(x, y, z)`, `step(n)`, `drive(...)`, `press('jump' | 'thread')`; per le misure `scene()` e `renderer`.
 
 **Se cambi un livello, aggiorna il suo percorso nel bot**: il test e2e fallisce se il bot non arriva al
 ditale d'oro, cade, lascia bottoni o la pagina dà errori. È la prova che il livello resta fattibile.

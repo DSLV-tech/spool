@@ -954,7 +954,7 @@ export class Builder {
       count,
     );
     const heads = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(0.22, 10, 8),
+      new THREE.SphereGeometry(0.22, 8, 6),
       new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3 }),
       count,
     );
@@ -975,7 +975,8 @@ export class Builder {
       heads.setMatrixAt(i, m.compose(p, q, s));
       heads.setColorAt(i, color.set(headColors[i % headColors.length]!));
     }
-    pins.castShadow = heads.castShadow = true;
+    // Niente ombre: stanno distesi sul tavolo, l'ombra sarebbe di pochi centimetri. Erano fino a 900 spilli in
+    // ogni passata delle ombre (il 40% dei vertici), senza esclusioni perché l'insieme copre tutto il tavolo.
     this.scene.add(pins, heads);
 
     // Bottoni sparsi, solo decorazione.
