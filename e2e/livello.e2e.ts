@@ -14,7 +14,7 @@ async function playLevel(page: Page, level: number): Promise<void> {
   await expect(page.getByRole('heading', { name: "Ditale d'oro!" })).toBeVisible();
 }
 
-test('il bot finisce i tre livelli, e ognuno sblocca il successivo', async ({ page }) => {
+test('il bot finisce i quattro livelli, e ognuno sblocca il successivo', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
@@ -26,10 +26,10 @@ test('il bot finisce i tre livelli, e ognuno sblocca il successivo', async ({ pa
   const first = page.getByRole('button', { name: /La sartoria/ });
   const second = page.getByRole('button', { name: /La macchina da cucire/ });
   const third = page.getByRole('button', { name: /L'asse da stiro/ });
+  const fourth = page.getByRole('button', { name: /La scatola da cucito/ });
   await expect(first).toBeEnabled({ timeout: 30_000 });
-  // Partita nuova: il secondo e il terzo livello sono bloccati.
-  await expect(second).toBeDisabled();
-  await expect(third).toBeDisabled();
+  // Partita nuova: dal secondo livello in poi sono bloccati.
+  for (const level of [second, third, fourth]) await expect(level).toBeDisabled();
   await page.waitForFunction(() => (window as DevWindow).__spool !== undefined);
 
   await playLevel(page, 0);
@@ -39,10 +39,13 @@ test('il bot finisce i tre livelli, e ognuno sblocca il successivo', async ({ pa
   await expect(page.getByRole('button', { name: 'Livello successivo' })).toBeVisible();
 
   await playLevel(page, 2);
+  await expect(page.getByRole('button', { name: 'Livello successivo' })).toBeVisible();
+
+  await playLevel(page, 3);
   // Era l'ultimo livello: niente "Livello successivo". Dal menu, tutti i livelli hanno un record.
   await expect(page.getByRole('button', { name: 'Livello successivo' })).toBeHidden();
   await page.locator('#vittoria').getByRole('button', { name: 'Livelli' }).click();
-  for (const level of [first, second, third]) {
+  for (const level of [first, second, third, fourth]) {
     await expect(level).toBeEnabled();
     await expect(level).toContainText('Record');
   }

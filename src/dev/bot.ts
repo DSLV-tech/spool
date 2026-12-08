@@ -301,7 +301,75 @@ const stiro = (): Step[] => [
   { kind: 'walk', label: 'ditale d\'oro', to: [0, -175.5] },
 ];
 
-const ROUTES = [sartoria, macchina, stiro];
+/** Metro girevole del quarto livello: angolo da cui il braccio è allineato con la strada (lungo z). */
+const BOX_PIVOT: XZ = [0, -28];
+const alongZ = (s: BotState) => (((s.rotators[0]! % Math.PI) + Math.PI) % Math.PI) - Math.PI / 2;
+/** Punto a distanza `r` dal perno sul braccio del metro della scatola più vicino a Spool. */
+const onBoxRuler = (r: number) => (s: BotState): XZ => {
+  const a = s.rotators[0]!;
+  const ends = [1, -1].map((k): XZ => [BOX_PIVOT[0] + k * r * Math.cos(a), BOX_PIVOT[1] - k * r * Math.sin(a)]);
+  const dist = (p: XZ) => Math.hypot(p[0] - s.pos[0]!, p[1] - s.pos[2]!);
+  return dist(ends[0]!) < dist(ends[1]!) ? ends[0]! : ends[1]!;
+};
+
+const scatola = (): Step[] => [
+  { kind: 'walk', label: 'bordo del rocchetto di partenza', to: [0, -2.7], tol: 0.3 },
+  { kind: 'jump', label: 'rocchetto piccolo', to: [0, -5.4], at: 4.6, land: 1 },
+  { kind: 'walk', label: 'bordo del rocchetto piccolo', to: [0, -6.6], tol: 0.25 },
+  { kind: 'jump', label: 'parete davanti della scatola', to: [0, -10], at: 9, land: 1.2 },
+  { kind: 'walk', label: 'bordo della parete', to: [0, -10.7], tol: 0.25 },
+  { kind: 'jump', label: 'gomitolo enorme', to: [0, -16], at: 9, run: true, land: 2 },
+  { kind: 'walk', label: 'cima del gomitolo', to: [0, -16], tol: 0.35 },
+  { kind: 'walk', label: 'verso la seconda parete', to: [0, -18], tol: 0.3 },
+  { kind: 'jump', label: 'seconda parete', to: [0, -22], at: 9, run: true, land: 1.2 },
+  { kind: 'walk', label: 'bordo verso il metro', to: [0, -22.7], tol: 0.25 },
+  {
+    kind: 'wait',
+    label: 'attesa del metro girevole',
+    hold: [0, -22.7],
+    // Il braccio arriva verso la strada girando: si salta poco prima che si allinei.
+    until: (s) => alongZ(s) > -0.25 && alongZ(s) < -0.12,
+  },
+  { kind: 'jump', label: 'sul metro girevole', to: onBoxRuler(3.6), at: 9, land: 1.2 },
+  {
+    kind: 'wait',
+    label: 'mezzo giro sul metro (due bottoni)',
+    hold: onBoxRuler(4),
+    until: (s) => s.pos[2]! < -30 && Math.abs(alongZ(s)) < 0.08,
+  },
+  { kind: 'jump', label: 'terza parete', to: [0, -34], at: 9, land: 1.2 },
+  { kind: 'walk', label: 'bottone sulla parete', to: [-1.5, -34] },
+  { kind: 'walk', label: 'bordo verso lo spillo', to: [0, -34.6], tol: 0.25 },
+  { kind: 'swing', label: 'spillo sopra il terzo scomparto', leap: true, grabAfter: 8, releaseZ: -44.4 },
+  { kind: 'land', label: 'quarta parete', to: [0, -48.5], land: 1.5 },
+  { kind: 'walk', label: 'bordo verso la spugna', to: [0, -49.6], tol: 0.25 },
+  { kind: 'jump', label: 'giù sulla spugna', to: [0, -54.5], at: 9, land: 2 },
+  { kind: 'land', label: 'rimbalzo sulla parete di fondo', to: [0, -61.5], land: 2.5, run: true },
+  { kind: 'walk', label: 'bottone sulla parete di fondo', to: [-1.5, -61.5] },
+  { kind: 'walk', label: 'bordo della scatola', to: [0, -63.6], tol: 0.25 },
+  { kind: 'wait', label: 'attesa primo bottone', hold: [0, -63.6], until: (s) => Math.abs(s.movers[0]![0]!) < 0.5 },
+  { kind: 'jump', label: 'primo bottone', to: mover(0), at: 9, land: 1.1 },
+  {
+    kind: 'wait',
+    label: 'attesa bottone verticale',
+    hold: mover(0),
+    until: (s) => Math.abs(s.movers[0]![0]!) < 0.5 && moverTop(s, 1) < 3,
+  },
+  { kind: 'jump', label: 'bottone verticale', to: mover(1), at: 9, land: 1.1 },
+  { kind: 'wait', label: 'attesa bottone che va e viene', hold: mover(1), until: (s) => s.movers[2]![2]! > -76.9 },
+  { kind: 'jump', label: 'bottone che va e viene', to: mover(2), at: 9, land: 1.8 },
+  { kind: 'wait', label: 'in viaggio verso il ditale', hold: mover(2), until: (s) => s.movers[2]![2]! < -79.2 },
+  { kind: 'jump', label: 'ditale grande', to: [0, -86], at: 9, land: 3 },
+  { kind: 'walk', label: 'bottone sul ditale', to: [-1.2, -86] },
+  { kind: 'walk', label: 'bordo del ditale', to: [0, -88], tol: 0.3 },
+  { kind: 'jump', label: 'primo gradino', to: [0, -90], at: 9, land: 1 },
+  { kind: 'jump', label: 'secondo gradino', to: [0, -93.5], at: 9, land: 1 },
+  { kind: 'jump', label: 'terzo gradino', to: [0, -97], at: 9, land: 1 },
+  { kind: 'jump', label: 'rocchetto del ditale d\'oro', to: [0, -101.5], at: 9, land: 2 },
+  { kind: 'walk', label: 'ditale d\'oro', to: [0, -102.5] },
+];
+
+const ROUTES = [sartoria, macchina, stiro, scatola];
 
 export function runBot(api: BotApi, level: number): BotReport {
   const route = ROUTES[level]?.();

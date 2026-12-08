@@ -451,6 +451,7 @@ h1.logo img {
 }
 .cartellino-livello.livello-2 { --spillo: var(--oro); }
 .cartellino-livello.livello-3 { --spillo: #3f6f8c; }
+.cartellino-livello.livello-4 { --spillo: #8a4fc9; }
 
 .scheda-livello {
   position: relative;
@@ -611,6 +612,7 @@ h1.logo img {
 .livello-1 .scheda-arte { background-color: #c8693d; }
 .livello-2 .scheda-arte { background-color: #3d5c6e; }
 .livello-3 .scheda-arte { background-color: #8a6aa8; }
+.livello-4 .scheda-arte { background-color: #a0603a; }
 .scheda-arte:not([style]) {
   background-image:
     repeating-linear-gradient(45deg, rgb(255 255 255 / 0.12) 0 2px, transparent 2px 7px),
@@ -692,6 +694,7 @@ h1.logo img {
 .pausa-arte.livello-1 { background-color: #c8693d; }
 .pausa-arte.livello-2 { background-color: #3d5c6e; }
 .pausa-arte.livello-3 { background-color: #8a6aa8; }
+.pausa-arte.livello-4 { background-color: #a0603a; }
 .pausa-titoli { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .pausa-occhiello {
   margin: 0;
@@ -953,23 +956,24 @@ h1.logo img {
   .scheda-nome { font-size: 17px; line-height: 1.15; }
   /* Si va a capo invece di tagliare: il record (tempo, bottoni) deve leggersi tutto. */
   .scheda-descrizione, .scheda-record { font-size: 12.5px; line-height: 1.3; }
+  /* Con quattro cartellini la descrizione resta su una riga (il record no, quello si legge tutto). */
+  .scheda-descrizione { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .impostazioni .bottone.piccolo { font-size: 13px; padding: 6px 12px; }
   h2 { font-size: 42px; }
 }
 @media (max-height: 760px) {
   .sottotitolo { display: none; }
   /* Le schede vanno a capo e sono più alte: il logo cede un po' di posto. */
-  h1.logo img { width: min(420px, 100%, 35vh); }
-  .scheda-livello { padding-block: 21px 14px; }
+  h1.logo img { width: min(420px, 100%, 30vh); }
+  .scheda-livello { padding-block: 19px 12px; }
 }
 @media (max-height: 620px) and (orientation: portrait) {
   .titolo-pannello { padding: 18px 14px 12px; gap: 7px; }
-  h1.logo img { width: min(420px, 100%, 28vh); }
+  h1.logo img { width: min(420px, 100%, 23vh); }
   .livelli { gap: 7px; }
   .scheda-arte { width: 64px; }
+  .scheda-livello { padding-block: 18px 11px; }
   .linguetta { min-height: 40px; padding-block: 6px; }
-  /* Telefoni molto bassi: la descrizione resta su una riga (il record no, quello si legge tutto). */
-  .scheda-descrizione { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 /* Telefono in orizzontale: due colonne, il marchio e le impostazioni a sinistra, i cartellini a destra. */
 @media (max-height: 560px) and (orientation: landscape) {
@@ -988,6 +992,11 @@ h1.logo img {
   .titolo-pannello .livelli { grid-area: livelli; gap: 7px; }
   .titolo-pannello .titolo-piede { grid-area: piede; }
   h1.logo img { width: min(300px, 100%); }
+  /* Quattro cartellini nell'altezza di un telefono girato: niente descrizione, miniatura piccola. */
+  .scheda-livello { padding-block: 16px 10px; gap: 10px; }
+  .scheda-arte { width: 52px; }
+  .scheda-numero { width: 24px; height: 24px; font-size: 13px; left: 4px; bottom: 4px; }
+  .scheda-descrizione { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

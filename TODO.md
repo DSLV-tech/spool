@@ -132,4 +132,12 @@ non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di dis
 - [x] Scintille quando si raccoglie, sbuffi su atterraggi, spugna e scottature, scossoni sulle cadute lunghe
       (+2,5 kB gzip in tutto per musica, particelle e bottoni d'oro)
 - [ ] Teleferica sul filo del bucato (livello 3): cambia la strada, da decidere dopo la prova a mano
-- [ ] Quarto livello (scatola da cucito o cassetto) con i pezzi che ci sono già
+- [x] Quarto livello, "La scatola da cucito", con i pezzi che ci sono già: si cammina sulle pareti di una
+      scatola di legno a scomparti (`Builder.sewingBox`, il fondo è il tavolo con gli spilli); dentro un gomitolo
+      enorme, il metro girevole, uno spillo appeso per il filo, la spugna; fuori tre bottoni mobili e una scala di
+      ditali. Bot 35,0 s, 16 bottoni; medaglie 46 / 58 / 88. Bottone d'oro: filo viola (quinto colore).
+      Menu a quattro cartellini rimisurato (senza scorrere da 360×600 a 1920×1080, anche col record più lungo):
+      descrizione su una riga negli schermi piccoli, in orizzontale niente descrizione.
+- [ ] Illustrazione del livello 4 (`src/img/livello-4.jpg`): il prompt è in `scripts/immagini.mjs`; senza, il
+      menu usa il colore del livello
+- [ ] Provare a mano il livello 4 e ritarare le medaglie

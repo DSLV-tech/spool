@@ -73,6 +73,16 @@ giant runway, a hot steam iron gliding along it with a glowing orange-red sole, 
 a wicker basket of yarn balls, a sponge, a laundry line with wooden clothespins overhead.
 Tiny Spool riding on top of the iron. ${SPOOL} ${STILE}`,
   },
+  'livello-4': {
+    ratio: '4:3',
+    width: 960,
+    prompt: `Level preview illustration "the sewing box": a giant open wooden sewing box seen from a low angle,
+divided into compartments by thin wooden walls with light-coloured top edges; one compartment holds a huge purple
+yarn ball, another a yellow tape measure spinning like a clock hand on a spool, a pin hanging from a satin ribbon
+above, a green sponge at the bottom of the last one; beyond the box, sewing buttons floating in the air and a
+staircase of silver thimbles up to a shining golden thimble. The open lid with a quilted pink lining lies beside it.
+Tiny Spool walking along the top of a wall. ${SPOOL} ${STILE}`,
+  },
   vittoria: {
     ratio: '1:1',
     width: 720,

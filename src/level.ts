@@ -543,6 +543,57 @@ export class Builder {
     this.add(screw);
   }
 
+  /**
+   * Scatola da cucito di legno, aperta: due fianchi lungo z (da `minX` a `maxX`, spessi `thick`) e le pareti
+   * di traverso in `walls` ([minZ, maxZ] ciascuna), tutte con la cima a `topY`. Sulle cime si cammina. Il fondo
+   * è il tavolo con i suoi spilli: chi cade in uno scomparto è caduto. Il coperchio sta aperto sul tavolo a fianco.
+   */
+  sewingBox(minX: number, maxX: number, walls: Array<[number, number]>, topY: number, thick: number): void {
+    const minZ = Math.min(...walls.map(([z0]) => z0));
+    const maxZ = Math.max(...walls.map(([, z1]) => z1));
+    const h = topY - TABLE_Y;
+    const cap = 0.14;
+    const sideMat = (along: number, tall: number) => {
+      const tex = woodTexture().clone();
+      tex.repeat.set(along / 8, tall / 8);
+      tex.needsUpdate = true;
+      return new THREE.MeshStandardMaterial({ map: tex, color: '#b8784a', roughness: 0.6 });
+    };
+    // La cima di ogni parete è un listello più chiaro: si vede bene dove si cammina.
+    const capMat = new THREE.MeshStandardMaterial({ color: '#e3b27a', roughness: 0.5 });
+    const block = (x0: number, x1: number, z0: number, z1: number) => {
+      const body = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, h - cap, z1 - z0), sideMat(Math.max(x1 - x0, z1 - z0), h));
+      body.position.set((x0 + x1) / 2, TABLE_Y + (h - cap) / 2, (z0 + z1) / 2);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, cap, z1 - z0), capMat);
+      top.position.set(body.position.x, topY - cap / 2, body.position.z);
+      this.add(body);
+      this.add(top);
+      this.solid(body.position.x, TABLE_Y + h / 2, body.position.z, (x1 - x0) / 2, h / 2, (z1 - z0) / 2);
+    };
+    block(minX, minX + thick, minZ, maxZ);
+    block(maxX - thick, maxX, minZ, maxZ);
+    for (const [z0, z1] of walls) block(minX + thick, maxX - thick, z0, z1);
+
+    // Il coperchio aperto, steso sul tavolo accanto alla scatola con la fodera trapuntata in su. Solo grafica.
+    const w = maxX - minX;
+    const d = maxZ - minZ;
+    const lid = new THREE.Group();
+    const board = new THREE.Mesh(new THREE.BoxGeometry(w, 1.2, d), sideMat(d, 1.2));
+    board.position.y = 0.6;
+    const liningTex = fabricTexture('#b5475f').clone();
+    liningTex.repeat.set(w / 3, d / 3);
+    liningTex.needsUpdate = true;
+    const lining = new THREE.Mesh(
+      new THREE.BoxGeometry(w - thick * 2, 0.3, d - thick * 2),
+      new THREE.MeshStandardMaterial({ map: liningTex, roughness: 1 }),
+    );
+    lining.position.y = 1.3;
+    lid.add(board, lining);
+    lid.position.set(maxX + 4 + w / 2, TABLE_Y, (minZ + maxZ) / 2);
+    lid.rotation.y = 0.06;
+    this.add(lid);
+  }
+
   /** Gomitolo di lana con la cima a `topY`: una sfera, ci si sta in piedi solo vicino alla cima. */
   yarnBall(x: number, z: number, topY: number, r: number): void {
     const color = this.nextThread();

@@ -266,11 +266,81 @@ function stiro(b: Builder): void {
   b.goal(0, 12, -175.5);
 }
 
+/**
+ * Quarto livello: la scatola da cucito. Una scatola di legno aperta, divisa in scomparti: si cammina sulle
+ * pareti, e ogni scomparto tiene un pezzo dei livelli prima (un gomitolo enorme, il metro girevole, uno spillo
+ * per il filo, la spugna). Oltre la scatola, bottoni mobili e una scala di ditali fino al ditale d'oro.
+ * Il fondo degli scomparti è il tavolo, con gli spilli: dentro si cade.
+ */
+function scatola(b: Builder): void {
+  b.backdrop(
+    { minX: -22, maxX: 22, minZ: -110, maxZ: 8 },
+    [[-16, 6], [-19, -14], [-17, -44], [-20, -70], [-16, -96], [16, -84], [18, -104], [14, 6]],
+  );
+  b.sewingMachine(v(-52, TABLE_Y, -70), Math.PI / 2, false);
+  b.level.spawn.set(0, 1.4, 0);
+  b.level.startYaw = 0; // si guarda verso -z
+
+  // 1. Dal rocchetto di partenza alla parete davanti della scatola (cime a quota 2).
+  b.spool(0, 0, 0, 3);
+  b.spool(0, -5.4, 1, 1.6);
+  b.collectible(0, 2.2, -5.4);
+  b.sewingBox(-11, 11, [[-11, -9], [-23, -21], [-35, -33], [-50, -47], [-64, -59]], 2, 2);
+  b.collectible(0, 3.2, -10);
+
+  // 2. Primo scomparto: un gomitolo enorme, ci si sta in piedi in cima.
+  b.yarnBall(0, -16, 2.8, 5);
+  b.collectible(0, 4, -16);
+  b.collectible(0, 3.2, -22);
+
+  // 3. Secondo scomparto: il metro che gira. Allineato con la strada, le punte arrivano a mezza unità dalle
+  // pareti: si sale da una parte, si fa mezzo giro e si scende dall'altra.
+  b.rotatingRuler(v(0, 2, -28), 9, 0.6, 0, 2);
+  // Gira da +z verso +x e poi -z: chi resta alla punta passa sopra questi due.
+  b.collectible(4, 3.2, -28);
+  b.collectible(0, 3.2, -32);
+  // Il bottone d'oro: su un rocchetto fuori dalla scatola, accanto al fianco sinistro. Ci si arriva
+  // camminando sul fianco.
+  b.spool(-13.6, -28, 3.6, 1.3);
+  b.secret(-13.6, 4.8, -28);
+  b.checkpoint(1.5, 2, -34);
+  b.collectible(-1.5, 3.2, -34);
+
+  // 4. Terzo scomparto: uno spillo appeso a un nastro teso sopra la scatola, per attraversarlo col filo.
+  b.ribbon(v(0, 14.4, -33), v(0, 14.4, -50));
+  b.anchor(v(0, 8.2, -40.4));
+  b.collectible(0, 2.6, -40.8);
+  b.collectible(0, 3.2, -48.5);
+
+  // 5. Quarto scomparto: la spugna sul fondo. Ci si lascia cadere e rilancia sulla parete di fondo, larga.
+  b.sponge(0, -54.5, -3, 2.4, 22);
+  b.collectible(0, 1, -54.5);
+  b.collectible(0, 4.6, -57.5);
+  b.checkpoint(1.5, 2, -61.5);
+  b.collectible(-1.5, 3.2, -61.5);
+
+  // 6. Fuori dalla scatola, sopra il vuoto: un bottone di lato, uno su e giù, uno avanti e indietro.
+  b.movingButton(v(0, 2, -67.5), v(3, 0, 0), swing(1.2), 1.7);
+  b.movingButton(v(0, 3, -71.5), v(0, 1.4, 0), swing(1.5, 1), 1.7);
+  b.movingButton(v(0, 2.4, -78), v(0, 0, 1.5), swing(1.3, Math.PI), 1.7);
+  b.collectible(0, 4.4, -69.5);
+  b.collectible(0, 4.8, -74.6);
+
+  // 7. Il ditale grande, poi una scala di ditali fino al rocchetto del ditale d'oro.
+  b.thimblePlatform(0, -86, 3, 2.6);
+  b.checkpoint(1.3, 3, -86);
+  b.collectible(-1.2, 4, -86);
+  for (const [i, z] of [-90, -93.5, -97].entries()) b.thimblePlatform(0, z, 4.5 + i * 1.5, 1.4);
+  b.collectible(0, 8.7, -97);
+  b.spool(0, -102, 9, 3);
+  b.goal(0, 9, -102.5);
+}
+
 export interface LevelDef {
   name: string;
   /** Una riga per la scheda del livello nel menu. */
   blurb: string;
-  /** Secondi per oro, argento e bronzo (il bot ci mette 39, 58 e 42 s). */
+  /** Secondi per oro, argento e bronzo (il bot ci mette 39, 58, 42 e 35 s). */
   medals: MedalTimes;
   build(b: Builder): void;
 }
@@ -279,6 +349,7 @@ export const LEVELS: LevelDef[] = [
   { name: 'La sartoria', blurb: 'Rocchetti, metro a nastro e spilli', medals: [50, 65, 100], build: sartoria },
   { name: 'La macchina da cucire', blurb: "L'ago, la stoffa e il bottone-ascensore", medals: [75, 95, 150], build: macchina },
   { name: "L'asse da stiro", blurb: 'Il ferro caldo, il vapore e le mollette', medals: [55, 70, 105], build: stiro },
+  { name: 'La scatola da cucito', blurb: 'Scomparti, gomitoli e bottoni sospesi', medals: [46, 58, 88], build: scatola },
 ];
 
 export function buildLevel(index: number, R: Rapier, world: RAPIER.World, scene: THREE.Scene, props: Props): Level {
