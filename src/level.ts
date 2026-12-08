@@ -142,6 +142,8 @@ export interface Level {
   steams: Steam[];
   irons: HotIron[];
   collectibles: Collectible[];
+  /** Il bottone d'oro nascosto, fuori dalla strada: non conta per il totale, sblocca un colore del filo. */
+  secret: Collectible | null;
   checkpoints: Checkpoint[];
   anchors: Anchor[];
   goal: { pos: THREE.Vector3; mesh: THREE.Object3D };
@@ -175,6 +177,7 @@ export class Builder {
       steams: [],
       irons: [],
       collectibles: [],
+      secret: null,
       checkpoints: [],
       anchors: [],
       goal: { pos: new THREE.Vector3(), mesh: new THREE.Group() },
@@ -209,6 +212,7 @@ export class Builder {
       ...l.needles.map((n) => n.mesh),
       ...l.bouncers.map((b) => b.mesh),
       ...l.collectibles.map((c) => c.mesh),
+      ...(l.secret ? [l.secret.mesh] : []),
       ...l.anchors.map((a) => a.ring),
       ...l.steams.flatMap((s) => s.puffs),
       l.goal.mesh,
@@ -748,6 +752,22 @@ export class Builder {
     holder.position.set(x, y, z);
     this.add(holder);
     this.level.collectibles.push({ mesh: holder, pos: holder.position.clone(), taken: false });
+  }
+
+  /** Il bottone d'oro nascosto del livello: più grande, d'oro e luminoso. */
+  secret(x: number, y: number, z: number): void {
+    const mesh = this.buttonMesh(0.55, 0.16, '#ffd166');
+    restyle(mesh, 'bottone', (m) => {
+      m.metalness = 1;
+      m.roughness = 0.25;
+      m.emissive.set('#a8740f');
+    });
+    mesh.rotation.x = Math.PI / 2;
+    const holder = new THREE.Group();
+    holder.add(mesh);
+    holder.position.set(x, y, z);
+    this.add(holder);
+    this.level.secret = { mesh: holder, pos: holder.position.clone(), taken: false };
   }
 
   checkpoint(x: number, y: number, z: number): void {

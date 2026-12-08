@@ -206,6 +206,9 @@ h2 { font-size: 52px; }
 .cartellino-sotto { margin: -4px 0 6px; font-size: 16px; font-weight: 700; color: var(--inchiostro-tenue); }
 .pila { display: flex; flex-direction: column; align-items: stretch; gap: 12px; width: min(280px, 100%); }
 .pila .piccolo { align-self: center; margin-top: 6px; }
+.pila .piccolo + .piccolo { margin-top: -4px; }
+.impostazioni { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.impostazioni .bottone:disabled { opacity: 0.6; cursor: default; }
 
 /* ------------------------------------------------------------------ titolo */
 

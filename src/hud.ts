@@ -30,8 +30,6 @@ export class Hud {
   readonly nextButton = $<HTMLButtonElement>('successivo');
   /** Pulsanti "Livelli" che riportano al menu (in pausa e a fine livello). */
   readonly menuButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-menu]')];
-  /** Interruttori della sfocatura dello sfondo (nel titolo e in pausa). */
-  readonly blurButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-sfocatura]')];
   private readonly levels = $('livelli');
   private readonly buttons = $('conta-bottoni');
   private readonly time = $('tempo');
@@ -86,13 +84,6 @@ export class Hud {
 
   setLevel(index: number, name: string): void {
     this.pauseLevel.textContent = `Livello ${index + 1} · ${name}`;
-  }
-
-  setBlur(on: boolean): void {
-    for (const button of this.blurButtons) {
-      button.setAttribute('aria-pressed', String(on));
-      button.textContent = `Sfondo sfocato: ${on ? 'sì' : 'no'}`;
-    }
   }
 
   setButtons(taken: number, total: number): void {

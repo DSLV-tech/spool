@@ -5,6 +5,8 @@
 export interface LevelRecord {
   bestTime: number | null;
   bestButtons: number;
+  /** Trovato il bottone d'oro nascosto del livello (vale anche senza arrivare al traguardo). */
+  secret: boolean;
 }
 
 export interface SaveData {
@@ -19,7 +21,7 @@ export const SAVE_KEY = 'rocchetto.salvataggio.v2';
 /** Formato del primo rilascio, con un solo livello: lo si legge ancora per non perdere il record. */
 export const LEGACY_KEY = 'rocchetto.salvataggio.v1';
 
-const emptyRecord = (): LevelRecord => ({ bestTime: null, bestButtons: 0 });
+const emptyRecord = (): LevelRecord => ({ bestTime: null, bestButtons: 0, secret: false });
 export const emptySave = (): SaveData => ({ levels: [], unlocked: 1 });
 
 function parseRecord(value: unknown): LevelRecord {
@@ -28,6 +30,7 @@ function parseRecord(value: unknown): LevelRecord {
   return {
     bestTime: typeof d.bestTime === 'number' && d.bestTime > 0 ? d.bestTime : null,
     bestButtons: typeof d.bestButtons === 'number' && d.bestButtons >= 0 ? Math.floor(d.bestButtons) : 0,
+    secret: d.secret === true,
   };
 }
 
@@ -70,6 +73,7 @@ export function recordFinish(prev: SaveData, level: number, time: number, button
   while (levels.length <= level) levels.push(emptyRecord());
   const old = levels[level]!;
   levels[level] = {
+    ...old,
     bestTime: old.bestTime === null ? time : Math.min(old.bestTime, time),
     bestButtons: Math.max(old.bestButtons, buttons),
   };
@@ -83,3 +87,14 @@ export function writeSave(storage: Pick<Storage, 'setItem'>, data: SaveData): vo
     // Spazio pieno o storage disattivato: si gioca lo stesso, senza record.
   }
 }
+
+/** Segna trovato il bottone d'oro del livello. */
+export function recordSecret(prev: SaveData, level: number): SaveData {
+  const levels = [...prev.levels];
+  while (levels.length <= level) levels.push(emptyRecord());
+  levels[level] = { ...levels[level]!, secret: true };
+  return { ...prev, levels };
+}
+
+/** Quanti bottoni d'oro sono stati trovati in tutto. */
+export const secretsFound = (save: SaveData): number => save.levels.filter((l) => l.secret).length;

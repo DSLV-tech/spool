@@ -10,15 +10,16 @@ import { Props } from './props';
 import { TABLE_Y, groundCarry, isMovingGround, pushOutOfMovers, steamAt, touchesIron, touchesNeedle, updateLevel, type Anchor, type Level } from './level';
 import { buildLevel, LEVELS } from './levels';
 import { DEFAULT_MOVE, restState, stepMovement } from './logic/movement';
-import { readSave, recordFinish, recordOf, writeSave } from './logic/save';
+import { readSave, recordFinish, recordOf, recordSecret, secretsFound, writeSave } from './logic/save';
 import { nearestAnchor, swingStep } from './logic/swing';
 import { steamVelocity } from './logic/steam';
 import type { V3 } from './logic/vec';
-import { animateSpool, buildGhost, buildSpool, PLAYER_FOOT, PLAYER_HALF_HEIGHT, PLAYER_RADIUS } from './player';
+import { animateSpool, buildGhost, buildSpool, setSpoolColor, PLAYER_FOOT, PLAYER_HALF_HEIGHT, PLAYER_RADIUS } from './player';
 import { ThreadTrail, type GroundProbe } from './trail';
 import { Dust } from './dust';
 import { PostFx } from './postfx';
-import { readSettings, writeSettings } from './logic/settings';
+import { readSettings, THREAD_COLORS, unlockedColors, writeSettings, type Settings } from './logic/settings';
+import { Bursts } from './burst';
 import { ghostAt, GhostRecorder, readGhosts, writeGhosts } from './logic/ghost';
 import { MEDAL_NAMES, medalFor, nextMedal } from './logic/medals';
 import { DynamicResolution } from './logic/resolution';
@@ -94,6 +95,7 @@ async function main(): Promise<void> {
   const ghost = buildGhost(props);
   const trail = new ThreadTrail();
   const dust = new Dust();
+  const bursts = new Bursts();
   const ropeGeo = new THREE.CylinderGeometry(0.035, 0.035, 1, 6);
   ropeGeo.translate(0, 0.5, 0);
   const rope = new THREE.Mesh(ropeGeo, new THREE.MeshStandardMaterial({ color: '#c8372d', roughness: 0.8 }));
@@ -124,7 +126,7 @@ async function main(): Promise<void> {
     controller.setSlideEnabled(true);
     world.step();
     // Gli oggetti di Spool passano alla scena nuova (add li toglie da quella vecchia).
-    scene.add(sun, sun.target, model.root, ghost.root, trail.mesh, rope, dust.points);
+    scene.add(sun, sun.target, model.root, ghost.root, trail.mesh, rope, dust.points, bursts.points);
     return { index, scene, world, level, body, collider, controller };
   }
 
@@ -171,7 +173,8 @@ async function main(): Promise<void> {
     if (r.bestTime === null) return '';
     const medal = medalFor(r.bestTime, LEVELS[index]!.medals);
     const prefix = medal ? `${MEDAL_NAMES[medal]} · ` : '';
-    return `${prefix}Record ${formatTime(r.bestTime)} · bottoni ${r.bestButtons}`;
+    const secret = r.secret ? " · bottone d'oro ✓" : '';
+    return `${prefix}Record ${formatTime(r.bestTime)} · bottoni ${r.bestButtons}${secret}`;
   };
 
   function showMenu(): void {
@@ -208,6 +211,11 @@ async function main(): Promise<void> {
       c.taken = false;
       c.mesh.visible = true;
     }
+    if (level.secret) {
+      level.secret.taken = false;
+      level.secret.mesh.visible = true;
+    }
+    bursts.clear();
     for (const c of level.checkpoints) {
       c.active = false;
       c.metal.color.set('#ffffff');
@@ -225,6 +233,11 @@ async function main(): Promise<void> {
   }
 
   function respawn(fell: boolean, burned = false): void {
+    if (fell) {
+      // Scossone e sbuffo (di vapore se ci si è scottati) dove si è stati presi, poi si torna al ditale.
+      follow.shake(0.55);
+      bursts.emit(pos, burned ? 18 : 10, burned ? '#f4f1ea' : '#c9a27a', 4, burned ? 3 : 1, burned ? 0 : 0.6, 0.8);
+    }
     placePlayer(respawnPoint);
     if (fell) {
       falls++;
@@ -239,6 +252,8 @@ async function main(): Promise<void> {
     input.clearPressed();
     hud.show(next === 'playing' ? 'none' : next === 'paused' ? 'pause' : next === 'won' ? 'win' : 'title');
     touch.setActive(next === 'playing');
+    sfx.playMusic(next === 'playing' || next === 'paused' ? stage.index : null);
+    sfx.duckMusic(next === 'paused');
     // Col tocco niente blocco del puntatore: non c'è un puntatore da bloccare, e la pausa ha il suo pulsante.
     if (next === 'playing' && !touch.enabled) {
       void Promise.resolve(canvas.requestPointerLock()).catch(() => {});
@@ -247,8 +262,31 @@ async function main(): Promise<void> {
     }
   }
 
+  /** Il bottone d'oro si salva subito, anche senza arrivare in fondo; il primo di ogni livello dà un colore. */
+  function takeSecret(secret: { mesh: THREE.Object3D; pos: THREE.Vector3; taken: boolean }): void {
+    secret.taken = true;
+    secret.mesh.visible = false;
+    sfx.secret();
+    bursts.emit(secret.pos, 48, '#ffcf4a', 7, 2);
+    follow.shake(0.25);
+    if (recordOf(save, stage.index).secret) {
+      hud.flash("Bottone d'oro");
+      return;
+    }
+    save = recordSecret(save, stage.index);
+    writeSave(localStorage, save);
+    const color = unlockedColors(secretsFound(save)) - 1;
+    if (color > 0 && color !== settings.threadColor) {
+      changeSettings({ threadColor: color });
+      hud.flash(`Bottone d'oro! Filo ${THREAD_COLORS[color]!.name}`);
+    } else {
+      hud.flash("Bottone d'oro!");
+    }
+  }
+
   function finish(): void {
     sfx.win();
+    bursts.emit(stage.level.goal.pos, 60, '#ffd166', 8, 3);
     const medals = LEVELS[stage.index]!.medals;
     // Il fantasma è il giro più veloce registrato (chi aveva un record da prima dei fantasmi lo prende al giro dopo).
     const previous = ghosts[stage.index];
@@ -315,6 +353,7 @@ async function main(): Promise<void> {
       grounded = false;
       bouncer.squash = 1;
       sfx.bounce();
+      bursts.emit(new THREE.Vector3(pos.x, pos.y - PLAYER_FOOT, pos.z), 16, '#ffe9a8', 6, 2, 0.4, 0.6);
     }
 
     if (input.consume('respawn')) respawn(false);
@@ -396,6 +435,9 @@ async function main(): Promise<void> {
       if (grounded && !wasGrounded && fallSpeed < -6) {
         sfx.land();
         squash = Math.min(0.3, -fallSpeed * 0.012);
+        bursts.emit(new THREE.Vector3(pos.x, pos.y - PLAYER_FOOT + 0.1, pos.z), 10, '#d9b48a', 3.5, 0.4, 0.2, 0.5);
+        // Solo le cadute lunghe scuotono la camera: un salto normale atterra a circa −12.
+        if (fallSpeed < -18) follow.shake(Math.min(0.45, (-fallSpeed - 18) * 0.03));
       }
     }
 
@@ -412,8 +454,11 @@ async function main(): Promise<void> {
         taken++;
         hud.setButtons(taken, total);
         sfx.collect();
+        bursts.emit(c.pos, 14, '#ffd98a', 4, 1.5);
       }
     }
+    const secret = level.secret;
+    if (secret && !secret.taken && secret.pos.distanceTo(pos) < PICKUP_RADIUS) takeSecret(secret);
     for (const c of level.checkpoints) {
       const near = Math.hypot(c.pos.x - pos.x, c.pos.z - pos.z) < 1.4 && Math.abs(c.pos.y - pos.y) < 2;
       if (!c.active && near) {
@@ -422,6 +467,7 @@ async function main(): Promise<void> {
         c.metal.color.set('#ffd166');
         respawnPoint.copy(c.pos);
         sfx.checkpoint();
+        bursts.emit(c.pos.clone().setY(c.pos.y + 1), 24, '#ffd166', 5, 2);
         hud.flash('Si riparte da qui');
       }
     }
@@ -436,7 +482,7 @@ async function main(): Promise<void> {
   /** Il fantasma corre accanto a Spool con il tempo del giro in corso; sparisce quando il suo giro finisce. */
   function updateGhost(t: number): void {
     const run = ghosts[stage.index];
-    const at = run && (mode === 'playing' || mode === 'paused') ? ghostAt(run, elapsed) : null;
+    const at = run && settings.ghost && (mode === 'playing' || mode === 'paused') ? ghostAt(run, elapsed) : null;
     ghost.root.visible = at !== null;
     if (!run || !at) return;
     const ahead = ghostAt(run, elapsed + 0.1) ?? at;
@@ -506,6 +552,11 @@ async function main(): Promise<void> {
       c.mesh.rotation.y = t * 2.2;
       c.mesh.position.y = c.pos.y + Math.sin(t * 2.5 + c.pos.z) * 0.12;
     }
+    if (level.secret && !level.secret.taken) {
+      level.secret.mesh.rotation.y = t * 3;
+      level.secret.mesh.position.y = level.secret.pos.y + Math.sin(t * 3) * 0.2;
+    }
+    bursts.update(dt);
     level.goal.mesh.rotation.y = t * 1.2;
     level.goal.mesh.position.y = level.goal.pos.y + Math.sin(t * 2) * 0.15;
 
@@ -515,19 +566,57 @@ async function main(): Promise<void> {
     hud.setTime(elapsed);
   }
 
+  function changeSettings(change: Partial<Settings>): void {
+    settings = { ...settings, ...change };
+    writeSettings(localStorage, settings);
+    applySettings();
+  }
+
+  /** Porta le impostazioni nel gioco e nei pulsanti che le mostrano. */
+  function applySettings(): void {
+    fx.depthOfField = settings.depthOfField;
+    sfx.setMusic(settings.music);
+    const color = THREAD_COLORS[settings.threadColor]!;
+    setSpoolColor(model, color.hex);
+    trail.setColor(color.hex);
+    (rope.material as THREE.MeshStandardMaterial).color.set(color.hex);
+    for (const { key, label } of switches) {
+      for (const button of document.querySelectorAll<HTMLButtonElement>(`[data-impostazione="${key}"]`)) {
+        button.setAttribute('aria-pressed', String(settings[key]));
+        button.textContent = `${label}: ${settings[key] ? 'sì' : 'no'}`;
+      }
+    }
+    const count = unlockedColors(secretsFound(save));
+    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-colore-filo]')) {
+      button.disabled = count < 2;
+      button.textContent = count < 2 ? "Filo: rosso · altri colori nei bottoni d'oro" : `Filo: ${color.name}`;
+    }
+  }
+
   showMenu();
   hud.againButton.addEventListener('click', () => startLevel(stage.index));
   hud.nextButton.addEventListener('click', () => startLevel(stage.index + 1));
   for (const button of hud.menuButtons) button.addEventListener('click', () => setMode('title'));
   hud.resumeButton.addEventListener('click', () => setMode('playing'));
-  function setBlur(on: boolean): void {
-    settings = { ...settings, depthOfField: on };
-    fx.depthOfField = on;
-    hud.setBlur(on);
-    writeSettings(localStorage, settings);
+  const setBlur = (on: boolean) => changeSettings({ depthOfField: on });
+  // Interruttori sì/no (nel titolo e in pausa): `data-impostazione` dice quale.
+  const switches: { key: 'depthOfField' | 'ghost' | 'music'; label: string }[] = [
+    { key: 'depthOfField', label: 'Sfondo sfocato' },
+    { key: 'ghost', label: 'Fantasma' },
+    { key: 'music', label: 'Musica' },
+  ];
+  for (const { key } of switches) {
+    for (const button of document.querySelectorAll<HTMLButtonElement>(`[data-impostazione="${key}"]`)) {
+      button.addEventListener('click', () => changeSettings({ [key]: !settings[key] }));
+    }
   }
-  hud.setBlur(settings.depthOfField);
-  for (const button of hud.blurButtons) button.addEventListener('click', () => setBlur(!settings.depthOfField));
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-colore-filo]')) {
+    button.addEventListener('click', () => {
+      const count = unlockedColors(secretsFound(save));
+      changeSettings({ threadColor: (settings.threadColor + 1) % count });
+    });
+  }
+  applySettings();
   canvas.addEventListener('click', () => {
     if (mode === 'playing' && !touch.enabled && !document.pointerLockElement) {
       void Promise.resolve(canvas.requestPointerLock()).catch(() => {});

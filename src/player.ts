@@ -66,3 +66,14 @@ export function buildGhost(props: Props): PlayerModel {
   ghost.root.visible = false;
   return ghost;
 }
+
+/** Ridipinge il filo avvolto su Spool (la texture è in cache per colore). */
+export function setSpoolColor(m: PlayerModel, color: string): void {
+  m.body.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const mat = o.material as THREE.MeshStandardMaterial;
+    if (mat.name !== 'filo') return;
+    mat.map = threadTexture(color);
+    mat.needsUpdate = true;
+  });
+}

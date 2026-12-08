@@ -37,6 +37,10 @@ export class ThreadTrail {
     this.mesh.frustumCulled = false;
   }
 
+  setColor(color: THREE.ColorRepresentation): void {
+    (this.mesh.material as THREE.MeshStandardMaterial).color.set(color);
+  }
+
   reset(): void {
     this.points = [];
     this.geometry.setDrawRange(0, 0);

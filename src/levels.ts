@@ -34,6 +34,9 @@ function sartoria(b: Builder): void {
   b.collectible(0, 2.2, -7.5);
   b.collectible(3, 3.4, -12.5);
   b.collectible(-0.5, 4.4, -17.5);
+  // Il bottone d'oro: alle spalle della partenza, su un rocchetto basso. Lo vede chi si gira.
+  b.spool(0, 6.8, -0.8, 1.3);
+  b.secret(0, 0.4, 6.8);
   // Deviazione facoltativa: un rocchetto alto di lato.
   b.spool(7.2, -14.5, 4, 1.3);
   b.collectible(7.2, 5.2, -14.5);
@@ -114,6 +117,8 @@ function macchina(b: Builder): void {
   // Sul metro, a metà braccio: li raccoglie chi resta a bordo mentre gira da -x verso +z e +x.
   b.collectible(-40, -0.8, 32);
   b.collectible(-35.8, -0.8, 30.2);
+  // Il bottone d'oro: sulla punta del braccio quando gira verso il tavolo (−z), dalla parte opposta alla strada.
+  b.secret(-40, -0.8, 19);
   b.spool(-30.5, 26, -2.3, 1.5);
   b.collectible(-30.5, -1.1, 26);
   b.spool(-30.5, 20.5, -2.2, 1.2);
@@ -215,6 +220,9 @@ function stiro(b: Builder): void {
   b.steamer(0, -80, 0, 20);
   b.collectible(0, 8, -80);
   b.collectible(0, 14, -80);
+  // Il bottone d'oro: in cima alla colonna di vapore, sul bordo verso +x. Il vapore tiene a quota 20: chi
+  // ci si sposta di lato lo prende; la strada passa dal centro e va verso le mollette.
+  b.secret(2.6, 20.2, -80);
 
   // 5. Il filo del bucato: le mollette sono gli agganci del filo di Spool.
   b.clothesline([v(0, 28, -82), v(0, 27.4, -85), v(0, 25.2, -94), v(0, 23.6, -103), v(0, 23.6, -110.5), v(0, 28, -124)], 7);

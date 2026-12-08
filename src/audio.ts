@@ -1,3 +1,15 @@
+import { melody, midiToHz, notesAt, TUNES, type Note } from './logic/music';
+
+/** Volume della musica rispetto agli effetti: deve stare sotto, di sottofondo. */
+const MUSIC_VOLUME = 0.32;
+/** In pausa la musica si abbassa, non si ferma. */
+const MUSIC_DUCKED = 0.1;
+const VOICES: Record<Note['voice'], { type: OscillatorType; vol: number }> = {
+  arpeggio: { type: 'triangle', vol: 0.09 },
+  basso: { type: 'sine', vol: 0.22 },
+  melodia: { type: 'sine', vol: 0.11 },
+};
+
 /**
  * Effetti sonori sintetizzati al volo con la Web Audio API: nessun file audio da scaricare.
  * Il contesto nasce al primo gesto dell'utente, come chiedono i browser.
@@ -5,6 +17,14 @@
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private music: GainNode | null = null;
+  private tune = -1;
+  private tuneMelody: (number | null)[] = [];
+  private step = 0;
+  private nextNote = 0;
+  private timer = 0;
+  private musicOn = true;
+  private ducked = false;
 
   unlock(): void {
     if (!this.ctx) {
@@ -12,8 +32,76 @@ export class Sfx {
       this.master = this.ctx.createGain();
       this.master.gain.value = 0.5;
       this.master.connect(this.ctx.destination);
+      // La musica passa da un filtro che toglie gli acuti: suona morbida, come da un'altra stanza.
+      const soft = this.ctx.createBiquadFilter();
+      soft.type = 'lowpass';
+      soft.frequency.value = 2200;
+      this.music = this.ctx.createGain();
+      this.music.gain.value = 0;
+      this.music.connect(soft).connect(this.master);
+      this.applyMusicVolume();
     }
     void this.ctx.resume();
+  }
+
+  /** Musica del livello `index`, o null per il silenzio (menu, vittoria). */
+  playMusic(index: number | null): void {
+    const ctx = this.ctx;
+    if (index === this.tune || !ctx) return;
+    clearInterval(this.timer);
+    this.tune = index ?? -1;
+    const tune = index === null ? undefined : TUNES[index % TUNES.length];
+    if (!tune) return;
+    this.tuneMelody = melody(tune);
+    this.step = 0;
+    this.nextNote = ctx.currentTime + 0.1;
+    const eighth = 30 / tune.bpm;
+    // Si programmano le note un po' in anticipo sul tempo dell'audio: un timer in ritardo non le fa inciampare.
+    const schedule = () => {
+      if (ctx.currentTime > this.nextNote + 1) this.nextNote = ctx.currentTime + 0.05; // pagina rimasta ferma
+      while (this.nextNote < ctx.currentTime + 0.25) {
+        for (const note of notesAt(tune, this.tuneMelody, this.step)) this.note(note, this.nextNote, eighth);
+        this.nextNote += eighth;
+        this.step++;
+      }
+    };
+    schedule();
+    this.timer = window.setInterval(schedule, 60);
+  }
+
+  setMusic(on: boolean): void {
+    this.musicOn = on;
+    this.applyMusicVolume();
+  }
+
+  /** In pausa la musica si abbassa. */
+  duckMusic(ducked: boolean): void {
+    this.ducked = ducked;
+    this.applyMusicVolume();
+  }
+
+  private applyMusicVolume(): void {
+    const { ctx, music } = this;
+    if (!ctx || !music) return;
+    const target = this.musicOn ? (this.ducked ? MUSIC_DUCKED : MUSIC_VOLUME) : 0;
+    music.gain.setTargetAtTime(target, ctx.currentTime, 0.15);
+  }
+
+  private note(note: Note, t: number, eighth: number): void {
+    const { ctx, music } = this;
+    if (!ctx || !music) return;
+    const voice = VOICES[note.voice];
+    const dur = note.length * eighth;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = voice.type;
+    osc.frequency.value = midiToHz(note.midi);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(voice.vol, t + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.95);
+    osc.connect(gain).connect(music);
+    osc.start(t);
+    osc.stop(t + dur);
   }
 
   private tone(from: number, to: number, dur: number, type: OscillatorType, vol: number, delay = 0): void {
@@ -66,6 +154,10 @@ export class Sfx {
   }
   /** Scottatura col ferro: uno sfrigolio. */
   burn(): void { this.thump(0.35, 0.25, 2500); }
+  /** Bottone d'oro: una scala che sale e brilla. */
+  secret(): void {
+    [784, 988, 1175, 1568, 1976].forEach((f, i) => this.tone(f, f, 0.3, 'sine', 0.18, i * 0.06));
+  }
   checkpoint(): void {
     [523, 659, 784].forEach((f, i) => this.tone(f, f, 0.25, 'triangle', 0.2, i * 0.09));
   }

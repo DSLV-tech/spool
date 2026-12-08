@@ -4,9 +4,9 @@ import { STEAM_RISE, steamVelocity } from '../src/logic/steam';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_MOVE, restState, stepMovement, type MoveInput } from '../src/logic/movement';
 import { nearestAnchor, swingStep } from '../src/logic/swing';
-import { emptySave, LEGACY_KEY, readSave, recordFinish, recordOf, SAVE_KEY } from '../src/logic/save';
+import { emptySave, LEGACY_KEY, readSave, recordFinish, recordOf, recordSecret, SAVE_KEY, secretsFound } from '../src/logic/save';
 import { len, sub, v3 } from '../src/logic/vec';
-import { defaultSettings, readSettings, writeSettings } from '../src/logic/settings';
+import { defaultSettings, readSettings, THREAD_COLORS, unlockedColors, writeSettings } from '../src/logic/settings';
 import { DynamicResolution } from '../src/logic/resolution';
 import { liftPeriod, liftWave } from '../src/logic/lift';
 import { stickVector, verticalFov } from '../src/logic/touch';
@@ -90,21 +90,21 @@ describe('salvataggio', () => {
   it('regge dati rovinati', () => {
     expect(readSave(store({ [SAVE_KEY]: '{non json' }))).toEqual({ levels: [], unlocked: 1 });
     expect(readSave(store({ [SAVE_KEY]: '{"levels":[{"bestTime":-3,"bestButtons":"x"}],"unlocked":0}' }))).toEqual({
-      levels: [{ bestTime: null, bestButtons: 0 }],
+      levels: [{ bestTime: null, bestButtons: 0, secret: false }],
       unlocked: 1,
     });
   });
 
   it('recupera il record del primo rilascio e apre il secondo livello', () => {
     const save = readSave(store({ [LEGACY_KEY]: '{"bestTime":42,"bestButtons":20}' }));
-    expect(save).toEqual({ levels: [{ bestTime: 42, bestButtons: 20 }], unlocked: 2 });
+    expect(save).toEqual({ levels: [{ bestTime: 42, bestButtons: 20, secret: false }], unlocked: 2 });
   });
 
   it('tiene il tempo migliore e il record di bottoni per livello', () => {
     const a = recordFinish(emptySave(), 0, 90, 10, 2);
     const b = recordFinish(a, 0, 120, 14, 2);
-    expect(recordOf(b, 0)).toEqual({ bestTime: 90, bestButtons: 14 });
-    expect(recordOf(b, 1)).toEqual({ bestTime: null, bestButtons: 0 });
+    expect(recordOf(b, 0)).toEqual({ bestTime: 90, bestButtons: 14, secret: false });
+    expect(recordOf(b, 1)).toEqual({ bestTime: null, bestButtons: 0, secret: false });
   });
 
   it('finire un livello apre il successivo, ma non oltre l\'ultimo', () => {
@@ -166,13 +166,27 @@ describe('impostazioni', () => {
 
   it('rilegge quello che ha scritto', () => {
     let saved: string | null = null;
-    writeSettings({ setItem: (_k, v) => (saved = v) }, { depthOfField: false });
-    expect(readSettings(store(saved)).depthOfField).toBe(false);
+    const mine = { depthOfField: false, ghost: false, music: true, threadColor: 2 };
+    writeSettings({ setItem: (_k, v) => (saved = v) }, mine);
+    expect(readSettings(store(saved))).toEqual(mine);
   });
 
   it('un dato rovinato torna ai valori predefiniti', () => {
     expect(readSettings(store('{rotto'))).toEqual(defaultSettings());
     expect(readSettings(store('{"depthOfField":"no"}'))).toEqual(defaultSettings());
+    expect(readSettings(store('{"threadColor":9}'))).toEqual(defaultSettings());
+  });
+});
+
+describe('bottoni d\'oro', () => {
+  it('si segnano per livello, restano dopo un traguardo e sbloccano un colore ciascuno', () => {
+    let save = recordSecret(emptySave(), 2);
+    save = recordFinish(save, 2, 50, 20, 3);
+    expect(recordOf(save, 2).secret).toBe(true);
+    expect(recordOf(save, 0).secret).toBe(false);
+    expect(secretsFound(save)).toBe(1);
+    expect(unlockedColors(secretsFound(save))).toBe(2);
+    expect(unlockedColors(9)).toBe(THREAD_COLORS.length);
   });
 });
 

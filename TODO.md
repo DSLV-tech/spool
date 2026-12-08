@@ -113,4 +113,10 @@ non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di dis
       tempo da battere per la prossima. Soglie in `LEVELS[i].medals`: da ritarare dopo la prova a mano.
 - [x] Fantasma del giro più veloce: uno Spool trasparente rifà la strada del record mentre si gioca.
       +1,6 kB gzip al gioco, ~5 kB di storage per un giro da 40 s.
-- [ ] Interruttore per nascondere il fantasma (oggi si vede sempre, se c'è)
+- [x] Interruttori per fantasma e musica nel titolo e in pausa
+- [x] Bottone d'oro nascosto in ogni livello: sblocca i colori del filo (blu, verde, oro), scelta nel titolo
+- [x] Musica generata per livello con la Web Audio API (nessun file)
+- [x] Scintille quando si raccoglie, sbuffi su atterraggi, spugna e scottature, scossoni sulle cadute lunghe
+      (+2,5 kB gzip in tutto per musica, particelle e bottoni d'oro)
+- [ ] Teleferica sul filo del bucato (livello 3): cambia la strada, da decidere dopo la prova a mano
+- [ ] Quarto livello (scatola da cucito o cassetto) con i pezzi che ci sono già

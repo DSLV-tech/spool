@@ -15,11 +15,19 @@ export class FollowCamera {
   private readonly focus = new THREE.Vector3();
   /** Dove guarda la camera: la testa di Spool, spostata verso un punto d'interesse se c'è. */
   private readonly aim = new THREE.Vector3();
+  /** Scossone in corso, da 0 a 1: cala da solo. Chi chiede meno movimento non lo sente. */
+  private trauma = 0;
+  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(
     readonly camera: THREE.PerspectiveCamera,
     private readonly R: Rapier,
   ) {}
+
+  /** Uno scossone (atterraggio pesante, caduta, scottatura): `amount` da 0 a 1, si somma a quello in corso. */
+  shake(amount: number): void {
+    if (!this.calm.matches) this.trauma = Math.min(1, this.trauma + amount);
+  }
 
   snap(target: THREE.Vector3): void {
     this.focus.copy(target);
@@ -53,6 +61,12 @@ export class FollowCamera {
     const aimAt = interest ? head.clone().lerp(interest, 0.3) : head;
     this.aim.lerp(aimAt, 1 - Math.exp(-dt * 4));
     this.camera.lookAt(this.aim);
+    if (this.trauma > 0) {
+      // Il quadrato rende morbidi i colpi piccoli; si sposta la camera, non dove guarda.
+      const k = this.trauma * this.trauma * 0.35;
+      this.camera.position.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(k));
+      this.trauma = Math.max(0, this.trauma - dt * 2.2);
+    }
   }
 
   /** Direzione "avanti" e "destra" sul piano, secondo dove guarda la camera. */

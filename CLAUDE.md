@@ -26,7 +26,7 @@ L'immagine di concept (fatta con Gemini) è `docs/concept-v1.png`; lo stack è d
 ```bash
 npm install
 npm run dev          # Vite su http://localhost:5173 (nella sessione originale: porta 5179)
-npm test             # Vitest: logica pura (movimento, pendolo, vapore, scia, salvataggio, impostazioni, risoluzione, ascensore, unione degli oggetti, levetta, spinta fuori dai pezzi mobili, fantasma, medaglie) — 42 test
+npm test             # Vitest: logica pura (movimento, pendolo, vapore, scia, salvataggio, impostazioni, risoluzione, ascensore, unione degli oggetti, levetta, spinta fuori dai pezzi mobili, fantasma, medaglie, musica, bottoni d'oro) — 46 test
 npm run test:e2e     # Playwright: il bot gioca i 3 livelli in fila — webServer su porta 5180
 npm run build        # tsc --noEmit + vite build in dist/
 npm run models       # Blender headless: rigenera public/models/props.glb e i render in blender/renders/
@@ -73,7 +73,18 @@ Stato alla consegna: unit test, e2e e build passano. Il bot finisce tutti i live
 - `src/logic/ghost.ts` — fantasma del giro più veloce: posizioni a 10 Hz in centimetri, chiave
   `rocchetto.fantasmi.v1` (un minuto ≈ 8 kB). Si salva la strada, non i comandi: resta valido anche se la
   fisica cambia. Il modello è `buildGhost` in `src/player.ts`.
-- `src/logic/settings.ts` — impostazioni grafiche (sfocatura sì/no), chiave `rocchetto.impostazioni.v1`.
+- `src/logic/settings.ts` — impostazioni (sfocatura, musica, fantasma, colore del filo), chiave
+  `rocchetto.impostazioni.v1`. I pulsanti in `index.html` hanno `data-impostazione="<chiave>"` o
+  `data-colore-filo`; `applySettings` in `main.ts` li aggiorna tutti.
+- **Bottoni d'oro**: uno per livello (`Builder.secret`, `level.secret`), fuori dalla strada del bot e fuori dal
+  conto dei bottoni. Si salvano appena presi (`recordSecret`, campo `secret` del record); ognuno sblocca un
+  colore del filo (`THREAD_COLORS`, `unlockedColors`). Dove stanno: L1 dietro la partenza, L2 sulla punta del
+  metro girevole quando gira verso −z, L3 sul bordo +x in cima alla colonna di vapore. Provati a mano con
+  `drive`/`press`: se cambi quei punti del livello, riprovali.
+- `src/logic/music.ts` + `Sfx.playMusic` — musica generata: per livello tonalità, tempo e giro di accordi,
+  arpeggio, basso e una melodia con seme fisso. Note programmate in anticipo sul clock dell'audio.
+- `src/burst.ts` — scintille e sbuffi (una sola nuvola di punti); `FollowCamera.shake` per gli scossoni
+  (spento con `prefers-reduced-motion`).
 - `src/logic/resolution.ts` — risoluzione dinamica: sceglie il pixel ratio dalla durata media dei frame
   (in `main.ts` riceve la durata grezza, non il `dt` limitato a 0,1 s, per riconoscere gli intoppi).
 - `src/merge.ts` — a livello costruito (`Builder.mergeStatic`, chiamato da `buildLevel`) unisce gli oggetti fermi
