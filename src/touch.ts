@@ -70,6 +70,18 @@ export class TouchControls {
       button.addEventListener('contextmenu', (e) => e.preventDefault());
     }
     this.zone.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // Sopra i comandi il browser non deve fare niente di suo: niente zoom con due tocchi o con le dita,
+    // niente lente o selezione su pressione lunga, niente scorrimento. Safari su iPhone non rispetta del tutto
+    // `touch-action: none` né `user-scalable`: l'unico modo sicuro è annullare gli eventi touch (non passivi).
+    // Gli eventi pointer, che usano i comandi, arrivano lo stesso.
+    for (const type of ['touchstart', 'touchmove', 'touchend'] as const) {
+      this.layer.addEventListener(type, (e) => e.cancelable && e.preventDefault(), { passive: false });
+    }
+    // Zoom con due dita su Safari (eventi solo WebKit) e doppio tocco, mentre si gioca.
+    for (const type of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) {
+      document.addEventListener(type, (e) => this.active && e.preventDefault(), { passive: false });
+    }
   }
 
   /** Vero quando si gioca col tocco (e non col mouse). */
