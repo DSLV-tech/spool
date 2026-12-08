@@ -38,7 +38,7 @@ build e pubblica a ogni push su `main`.
 
 Stato alla consegna: unit test, e2e e build passano. Il bot finisce tutti i livelli con tutti i bottoni e
 0 cadute (livello 1: 23/23 in 39 s; livello 2: 21/21 in 58 s; livello 3: 23/23 in 42 s; livello 4: 16/16 in 35 s).
-**Mai provato a mano con tastiera e mouse**: è la prima cosa da fare.
+Provato anche a mano.
 
 ## Vincoli decisi dall'utente
 
@@ -115,7 +115,11 @@ Stato alla consegna: unit test, e2e e build passano. Il bot finisce tutti i live
   include solo i file presenti (`import.meta.glob`): se ne manca uno il menu ripiega sui colori, senza 404
   (che farebbero fallire l'e2e). Originali in `art/gemini/` (fuori da git). Generate dal Gemini web via
   Chrome; in alternativa `npm run immagini` (`scripts/immagini.mjs`, serve `GEMINI_API_KEY`) con gli stessi prompt.
-  `vittoria.jpg` è ritagliata dentro la cornice di legno che Gemini aveva disegnato.
+  In `src/img/` stanno in **WebP alla misura in cui si vedono** (lato CSS × 3): misure e qualità in `scripts/web.mjs`
+  (`toWeb`, che usa anche `immagini.mjs`); le miniature dei livelli sono 320 × 240. Un'immagine fatta a mano dal Gemini
+  web si converte con `toWeb(originale, 'src/img/<nome>.webp', '<nome>')`. La vittoria è ritagliata dentro la cornice
+  di legno che Gemini aveva disegnato (ritaglio in `art/gemini/vittoria-ritagliata.jpg`); il logo originale è
+  `art/gemini/logo-originale.webp`.
 - **App installabile**: `public/manifest.webmanifest` (a tutto schermo) e i meta per iPhone in `index.html`. Le icone
   in `public/icone/` le fa `node scripts/icone.mjs` da `blender/renders/spool.png` (render di Spool da solo, in coda
   a `npm run models`); `sharp` arriva con `@gltf-transform/cli`.

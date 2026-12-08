@@ -77,6 +77,11 @@ Prima: JS 5,0 MB (1,83 MB gzip), di cui l'86% era Rapier "compat" con il WASM de
 
 Rimisurato con `npm run build` il 7/12/2026.
 
+- [x] Illustrazioni del menu in WebP alla misura in cui si vedono (`scripts/web.mjs`): miniature dei livelli da 720×540
+      JPEG (~120 kB) a 320×240 (~14 kB), titolo da 399 a 127 kB, logo da 139 a 74 kB (900 px), vittoria da 75 a 32 kB.
+      Immagini del menu da 975 kB (tre livelli) a 289 kB (quattro). Tutto il download, gzip: da 2,58 a 1,90 MB (−27%),
+      livello 4 compreso. Misurato con `npm run build` l'8/12/2026; restano Rapier (1,17 MB) e il gioco (202 kB).
+
 ## Prestazioni su telefono
 
 Misurato in emulazione (Chrome con schermo 390×844 a 3×, CPU rallentata; la GPU resta quella del Mac):
@@ -157,6 +162,8 @@ non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di dis
       ditali. Bot 35,0 s, 16 bottoni; medaglie 46 / 58 / 88. Bottone d'oro: filo viola (quinto colore).
       Menu a quattro cartellini rimisurato (senza scorrere da 360×600 a 1920×1080, anche col record più lungo):
       descrizione su una riga negli schermi piccoli, in orizzontale niente descrizione.
-- [ ] Illustrazione del livello 4 (`src/img/livello-4.jpg`): il prompt è in `scripts/immagini.mjs`; senza, il
-      menu usa il colore del livello
+- [x] Illustrazione del livello 4 (`src/img/livello-4.webp`), dal Gemini web con il prompt di `scripts/immagini.mjs`
+      e gli stessi riferimenti degli altri (concept e render di Spool)
+- [x] Livelli bloccati nel menu: il bottone cucito prende il posto del numero, nell'angolo; prima stava al centro sopra
+      il numero (due tondi rossi sovrapposti) e copriva quasi tutta l'illustrazione, che ora si vede in grigio
 - [ ] Provare a mano il livello 4 e ritarare le medaglie

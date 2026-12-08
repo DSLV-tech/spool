@@ -6,14 +6,14 @@
 // Chiave: GEMINI_API_KEY nell'ambiente, oppure in .env.local (progetto) o ~/.claude/.env.
 // Modello: GEMINI_IMAGE_MODEL, di base gemini-3-pro-image-preview.
 // Ogni richiesta manda come riferimento il concept e il render di Spool, così stile e personaggio restano quelli.
-// L'originale va in art/gemini/ (fuori da git); in src/img/ finisce un JPEG ridimensionato con `sips` (macOS).
+// L'originale va in art/gemini/ (fuori da git); in src/img/ finisce un WebP alla misura del menu (scripts/web.mjs).
 // Il gioco usa solo le immagini che trova in src/img/: se ne manca una, il menu ripiega sui colori.
 
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { toWeb } from './web.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const rawDir = join(root, 'art', 'gemini');
@@ -42,7 +42,6 @@ tiny black legs ending in two teal buttons as feet. Keep the character design id
 const IMMAGINI = {
   titolo: {
     ratio: '16:9',
-    width: 1920,
     prompt: `${SPOOL} Key art for the title screen of a 3D platform game set on a giant tailor's work table.
 Spool stands proudly on top of a tall wooden thread spool in the LEFT third of the frame, looking toward a golden
 thimble glowing far away in the distance. Around: stacked spools as stepping stones, a tape measure bridge, colorful
@@ -51,7 +50,6 @@ buttons, a pincushion with pins, fabric folds. The RIGHT half of the frame is ca
   },
   'livello-1': {
     ratio: '4:3',
-    width: 960,
     prompt: `Level preview illustration "the tailor's table": seen from a low angle, a path of thread spools of
 different heights used as stepping stones, a yellow tape measure stretched like a bridge, big sewing buttons
 floating as moving platforms, a round orange pincushion with pins, open steel scissors on green fabric.
@@ -59,7 +57,6 @@ Tiny Spool jumping between two spools in the middle ground. ${SPOOL} ${STILE}`,
   },
   'livello-2': {
     ratio: '4:3',
-    width: 960,
     prompt: `Level preview illustration "the sewing machine": a giant generic black cast-iron sewing machine with
 NO brand and NO decals, seen from a low angle as a huge landscape; its needle plunging down, fabric sliding under
 the presser foot, a button used as an elevator on a vertical thread, thimbles stacked as steps up the machine arm.
@@ -67,7 +64,6 @@ Tiny Spool running along the machine bed. ${SPOOL} ${STILE}`,
   },
   'livello-3': {
     ratio: '4:3',
-    width: 960,
     prompt: `Level preview illustration "the ironing board": a long ironing board with a floral cover seen as a
 giant runway, a hot steam iron gliding along it with a glowing orange-red sole, a column of white steam rising,
 a wicker basket of yarn balls, a sponge, a laundry line with wooden clothespins overhead.
@@ -75,7 +71,6 @@ Tiny Spool riding on top of the iron. ${SPOOL} ${STILE}`,
   },
   'livello-4': {
     ratio: '4:3',
-    width: 960,
     prompt: `Level preview illustration "the sewing box": a giant open wooden sewing box seen from a low angle,
 divided into compartments by thin wooden walls with light-coloured top edges; one compartment holds a huge purple
 yarn ball, another a yellow tape measure spinning like a clock hand on a spool, a pin hanging from a satin ribbon
@@ -85,7 +80,6 @@ Tiny Spool walking along the top of a wall. ${SPOOL} ${STILE}`,
   },
   vittoria: {
     ratio: '1:1',
-    width: 720,
     prompt: `${SPOOL} Victory illustration: Spool cheering with both arms up next to a shining golden thimble that
 is bigger than Spool, sparkles and confetti made of tiny colorful buttons and thread snippets, centered composition
 on a soft warm cream background that fades to plain cream at the edges (it will be shown inside a round frame).
@@ -121,11 +115,8 @@ async function generate(key, model, name, spec) {
   if (!part) throw new Error(`${name}: nessuna immagine nella risposta ${JSON.stringify(json).slice(0, 400)}`);
   const raw = join(rawDir, `${name}.png`);
   writeFileSync(raw, Buffer.from(part.inlineData.data, 'base64'));
-  const out = join(outDir, `${name}.jpg`);
-  execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '78', '--resampleWidth', String(spec.width), raw, '--out', out], {
-    stdio: 'ignore',
-  });
-  console.log(`✓ ${name} → src/img/${name}.jpg`);
+  const bytes = await toWeb(raw, join(outDir, `${name}.webp`), name);
+  console.log(`✓ ${name} → src/img/${name}.webp (${Math.round(bytes / 1024)} kB)`);
 }
 
 const key = readKey();
@@ -140,7 +131,7 @@ mkdirSync(rawDir, { recursive: true });
 mkdirSync(outDir, { recursive: true });
 
 const todo = Object.entries(IMMAGINI).filter(([name]) =>
-  asked.length ? asked.includes(name) : !existsSync(join(outDir, `${name}.jpg`)),
+  asked.length ? asked.includes(name) : !existsSync(join(outDir, `${name}.webp`)),
 );
 if (!todo.length) console.log('Tutte le immagini ci sono già. Per rigenerarne una: npm run immagini -- <nome>');
 const results = await Promise.allSettled(todo.map(([name, spec]) => generate(key, model, name, spec)));

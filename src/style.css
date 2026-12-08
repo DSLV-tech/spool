@@ -603,27 +603,30 @@ h1.logo img {
   content: '';
   position: absolute;
   inset: 0;
-  background: rgb(120 110 100 / 0.9);
+  background: rgb(120 110 100 / 0.85);
   mix-blend-mode: saturation;
 }
-/* Il bottone cucito sopra il livello bloccato: quattro fori e il filo incrociato. */
+/* Livello bloccato: al posto del numero, nell'angolo, un bottone cucito (quattro fori e il filo incrociato).
+   L'illustrazione resta scoperta, in grigio: si vede cosa aspetta. Le misure seguono --d. */
+.scheda-livello:disabled .scheda-numero { display: none; }
 .scheda-cucito {
+  --d: 30px;
   position: absolute;
-  top: calc(50% - 19px);
-  left: calc(50% - 19px);
-  width: 38px;
-  height: 38px;
+  left: 6px;
+  bottom: 6px;
+  width: var(--d);
+  height: var(--d);
   border-radius: 50%;
   background:
-    linear-gradient(45deg, transparent 44%, #f4e7d2 44% 56%, transparent 56%) 50% 50% / 15px 15px no-repeat,
-    linear-gradient(-45deg, transparent 44%, #f4e7d2 44% 56%, transparent 56%) 50% 50% / 15px 15px no-repeat,
-    radial-gradient(circle at 37% 37%, #4a1712 2.3px, transparent 2.8px),
-    radial-gradient(circle at 63% 37%, #4a1712 2.3px, transparent 2.8px),
-    radial-gradient(circle at 37% 63%, #4a1712 2.3px, transparent 2.8px),
-    radial-gradient(circle at 63% 63%, #4a1712 2.3px, transparent 2.8px),
-    radial-gradient(circle, transparent 12px, rgb(0 0 0 / 0.2) 12.5px 14px, transparent 14.5px),
+    linear-gradient(45deg, transparent 44%, #f4e7d2 44% 56%, transparent 56%) 50% 50% / calc(var(--d) * 0.4) calc(var(--d) * 0.4) no-repeat,
+    linear-gradient(-45deg, transparent 44%, #f4e7d2 44% 56%, transparent 56%) 50% 50% / calc(var(--d) * 0.4) calc(var(--d) * 0.4) no-repeat,
+    radial-gradient(circle at 37% 37%, #4a1712 calc(var(--d) * 0.06), transparent calc(var(--d) * 0.075)),
+    radial-gradient(circle at 63% 37%, #4a1712 calc(var(--d) * 0.06), transparent calc(var(--d) * 0.075)),
+    radial-gradient(circle at 37% 63%, #4a1712 calc(var(--d) * 0.06), transparent calc(var(--d) * 0.075)),
+    radial-gradient(circle at 63% 63%, #4a1712 calc(var(--d) * 0.06), transparent calc(var(--d) * 0.075)),
+    radial-gradient(circle, transparent calc(var(--d) * 0.32), rgb(0 0 0 / 0.2) calc(var(--d) * 0.33) calc(var(--d) * 0.37), transparent calc(var(--d) * 0.38)),
     radial-gradient(circle at 35% 30%, #e0584a, var(--rosso) 55%, var(--rosso-scuro));
-  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.2), 0 3px 4px rgb(0 0 0 / 0.45);
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.2), 0 2px 4px rgb(0 0 0 / 0.45);
   rotate: 12deg;
 }
 /* Senza illustrazione: un colore per livello con la trama della stoffa. */
@@ -967,7 +970,7 @@ h1.logo img {
 @media (max-width: 760px), (max-height: 940px) {
   .titolo-pannello { margin: auto; padding: 22px 16px 16px; gap: 10px; }
   .titolo-arte { background: rgb(59 36 24 / 0.2); }
-  /* Il logo segue l'altezza dello schermo (proporzioni 1100 × 586). */
+  /* Il logo segue l'altezza dello schermo (proporzioni 900 × 479). */
   h1.logo img { width: min(420px, 100%, 48vh); }
   .scheda-livello { padding: 22px 18px 16px; gap: 12px; }
   .scheda-arte { width: 68px; align-self: center; }
@@ -1014,6 +1017,7 @@ h1.logo img {
   .scheda-livello { padding-block: 16px 10px; gap: 10px; }
   .scheda-arte { width: 52px; }
   .scheda-numero { width: 24px; height: 24px; font-size: 13px; left: 4px; bottom: 4px; }
+  .scheda-cucito { --d: 24px; left: 4px; bottom: 4px; }
   .scheda-descrizione { display: none; }
 }
 
