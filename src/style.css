@@ -405,7 +405,7 @@ h2 { font-size: 52px; }
 h1.logo { margin: 0; line-height: 0; }
 h1.logo img {
   display: block;
-  width: min(340px, 100%);
+  width: min(420px, 100%);
   height: auto;
   filter: drop-shadow(0 10px 14px rgb(59 36 24 / 0.35));
   transform: rotate(-2deg);
