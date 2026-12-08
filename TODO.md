@@ -173,8 +173,19 @@ non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di dis
       è pieno (12, non la spinta di 6 del pendolo). Metro avvolto a spirale in due giri (`Builder.tapeSpiral`),
       spilli dritti sul metro e sulle spalle, ditale d'oro sul pomolo. Bot 28,5 s, 15 bottoni, medaglie 37 / 47 / 71.
       Bottone d'oro sulla spalla sinistra: filo rosa (sesto colore). Musica in mi.
-- [ ] Menu a cinque cartellini: da 1280×720 in su entra tutto, a 360×600 la schermata scorre (686 su 600).
-      Con il sesto livello conviene ripensarlo (due colonne o cartellini più bassi negli schermi corti)
+- [x] Menu a sei cartellini senza scorrere. Dai 700 px di larghezza (e oltre i 560 d'altezza) i cartellini stanno in
+      due colonne, 1 2 / 3 4 / 5 6, e il filo di `src/cardthread.ts` li allaccia a zig-zag; anche il telefono in
+      orizzontale ha due colonne a destra del logo, con Comandi e Impostazioni uno sopra l'altro. Telefoni in verticale:
+      niente sottotitolo né descrizione, logo a 24vh (20vh sotto i 700 px, con miniature più piccole). Misurato, tutto
+      entra giusto: 1920×1080, 1440×900, 1366×768, 1280×720, 1024×768, 1024×600, 768×1024, 390×844, 360×640,
+      844×390, 667×375
 - [ ] Illustrazione del livello 5 (`src/img/livello-5.webp`): per ora la scheda ripiega sul colore
 - [ ] Provare a mano il livello 5: il bot ci mette poco (28,5 s), forse va allungato
-- [ ] Sesto livello, il finale: combina le meccaniche dei primi cinque e chiude il gioco con una schermata sua
+- [x] Sesto livello, il finale, "Il ditale d'oro": un pezzo per livello in fila (rocchetti a scalini, metro girevole,
+      spugna, due spilli per il filo, stoffa che scorre di lato, tre bottoni sospesi, bobina) fino alla torre con il
+      ditale d'oro su un cuscino di velluto. Unica novità: tre tarme (modello in Blender, `tarma` e `tarma_ala` con
+      le ali che battono), due in volo avanti e indietro e una in cerchio attorno alla cima della torre.
+      Bot 44,7 s, 20 bottoni, medaglie 58 / 74 / 112. Bottone d'oro: filo turchese (settimo colore). A fine livello
+      la vittoria dice "Il ditale d'oro è tuo!" e quanti bottoni d'oro si sono trovati.
+- [ ] Provare a mano il finale: le tarme si vedono abbastanza? Il cerchio attorno alla torre è giusto?
+- [ ] Illustrazione del livello 6 (`src/img/livello-6.webp`) e, magari, una per la fine del gioco

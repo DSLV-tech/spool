@@ -20,6 +20,7 @@ export const THREAD_COLORS = [
   { name: 'oro', hex: '#e0a526' },
   { name: 'viola', hex: '#8a4fc9' },
   { name: 'rosa', hex: '#e0679a' },
+  { name: 'turchese', hex: '#2aa39a' },
 ] as const;
 
 /** Tiene il vecchio nome del gioco (Rocchetto), come le chiavi del salvataggio. */

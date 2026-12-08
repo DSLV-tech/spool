@@ -219,6 +219,13 @@ export class Hud {
     this.noticeTimer = window.setTimeout(() => this.notice.classList.remove('visibile'), 1400);
   }
 
+  /** Il testo di fine gioco sotto il titolo della vittoria, o niente (null) a fine livello. */
+  setEnding(text: string | null): void {
+    const p = $('fine-gioco');
+    p.hidden = text === null;
+    p.textContent = text ?? '';
+  }
+
   setText(id: string, text: string): void {
     $(id).textContent = text;
   }

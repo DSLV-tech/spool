@@ -471,6 +471,7 @@ h1.logo img {
 .cartellino-livello.livello-3 { --spillo: #3f6f8c; }
 .cartellino-livello.livello-4 { --spillo: #8a4fc9; }
 .cartellino-livello.livello-5 { --spillo: #e0679a; }
+.cartellino-livello.livello-6 { --spillo: #2aa39a; }
 
 .scheda-livello {
   position: relative;
@@ -636,6 +637,7 @@ h1.logo img {
 .livello-3 .scheda-arte { background-color: #8a6aa8; }
 .livello-4 .scheda-arte { background-color: #a0603a; }
 .livello-5 .scheda-arte { background-color: #b5475f; }
+.livello-6 .scheda-arte { background-color: #c99a3c; }
 .scheda-arte:not([style]) {
   background-image:
     repeating-linear-gradient(45deg, rgb(255 255 255 / 0.12) 0 2px, transparent 2px 7px),
@@ -719,6 +721,7 @@ h1.logo img {
 .pausa-arte.livello-3 { background-color: #8a6aa8; }
 .pausa-arte.livello-4 { background-color: #a0603a; }
 .pausa-arte.livello-5 { background-color: #b5475f; }
+.pausa-arte.livello-6 { background-color: #c99a3c; }
 .pausa-titoli { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .pausa-occhiello {
   margin: 0;
@@ -914,6 +917,7 @@ h1.logo img {
 .statistica.perfetta dd::after { content: ' ★'; font-size: 0.6em; vertical-align: 0.4em; }
 
 .record { margin: 0; font-size: 15px; font-weight: 700; color: var(--inchiostro-tenue); min-height: 1em; }
+.fine-gioco { margin: 0 0 4px; font-size: 16px; font-weight: 600; color: var(--inchiostro-tenue); text-align: center; max-width: 34ch; }
 
 .azioni { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 4px; }
 .azioni .bottone[hidden] { display: none; }
@@ -980,7 +984,7 @@ h1.logo img {
   .scheda-nome { font-size: 17px; line-height: 1.15; }
   /* Si va a capo invece di tagliare: il record (tempo, bottoni) deve leggersi tutto. */
   .scheda-descrizione, .scheda-record { font-size: 12.5px; line-height: 1.3; }
-  /* Con quattro cartellini la descrizione resta su una riga (il record no, quello si legge tutto). */
+  /* Con sei cartellini la descrizione resta su una riga (il record no, quello si legge tutto). */
   .scheda-descrizione { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .impostazioni .bottone.piccolo { font-size: 13px; padding: 6px 12px; }
   h2 { font-size: 42px; }
@@ -988,40 +992,62 @@ h1.logo img {
 @media (max-height: 760px) {
   .sottotitolo { display: none; }
   /* Le schede vanno a capo e sono più alte: il logo cede un po' di posto. */
-  h1.logo img { width: min(420px, 100%, 30vh); }
-  .scheda-livello { padding-block: 19px 12px; }
+  h1.logo img { width: min(420px, 100%, 25vh); }
+  .scheda-livello { padding-block: 17px 10px; }
 }
-@media (max-height: 620px) and (orientation: portrait) {
+/* Sei cartellini in colonna in uno schermo basso: la descrizione cede il posto. */
+@media (max-width: 699px) and (max-height: 860px) {
+  .scheda-descrizione, .sottotitolo { display: none; }
+  h1.logo img { width: min(420px, 100%, 24vh); }
+}
+/* Telefoni bassi in verticale (360 × 640): sei cartellini stretti, miniatura e numero più piccoli. */
+@media (max-height: 700px) and (orientation: portrait) {
   .titolo-pannello { padding: 18px 14px 12px; gap: 7px; }
-  h1.logo img { width: min(420px, 100%, 23vh); }
-  .livelli { gap: 7px; }
-  .scheda-arte { width: 64px; }
-  .scheda-livello { padding-block: 18px 11px; }
+  h1.logo img { width: min(420px, 100%, 20vh); }
+  .livelli { gap: 6px; }
+  .scheda-arte { width: 46px; }
+  .scheda-livello { padding-block: 15px 9px; gap: 10px; }
+  .scheda-numero { width: 22px; height: 22px; font-size: 12px; left: 3px; bottom: 3px; }
+  .scheda-cucito { --d: 22px; left: 3px; bottom: 3px; }
   .linguetta { min-height: 40px; padding-block: 6px; }
 }
-/* Telefono in orizzontale: due colonne, il marchio e le impostazioni a sinistra, i cartellini a destra. */
+/* Telefono in orizzontale: il marchio e le impostazioni a sinistra, i cartellini a destra. */
 @media (max-height: 560px) and (orientation: landscape) {
   .titolo-pannello {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    grid-template-columns: minmax(0, 0.7fr) minmax(0, 2fr);
     grid-template-areas: 'marchio livelli' 'piede livelli';
     align-content: center;
     align-items: center;
-    column-gap: 22px;
+    column-gap: 16px;
     row-gap: 8px;
     width: min(860px, 100% - 32px);
-    padding: 16px 18px;
+    padding: 16px 14px;
   }
   .titolo-pannello .marchio { grid-area: marchio; }
-  .titolo-pannello .livelli { grid-area: livelli; gap: 7px; }
+  /* Sei cartellini in tre righe: due colonne anche qui (il filo va a zig-zag come sugli schermi larghi). */
+  .titolo-pannello .livelli { grid-area: livelli; display: grid; grid-template-columns: 1fr 1fr; gap: 7px 12px; }
   .titolo-pannello .titolo-piede { grid-area: piede; }
   h1.logo img { width: min(300px, 100%); }
-  /* Quattro cartellini nell'altezza di un telefono girato: niente descrizione, miniatura piccola. */
-  .scheda-livello { padding-block: 16px 10px; gap: 10px; }
-  .scheda-arte { width: 52px; }
+  /* La colonna di sinistra è stretta: Comandi e Impostazioni uno sopra l'altro. */
+  .linguette { grid-template-columns: 1fr; gap: 6px; }
+  /* Niente descrizione, miniatura e testo piccoli. */
+  .scheda-livello { padding: 16px 14px 10px; gap: 8px; }
+  .scheda-arte { width: 36px; }
+  .scheda-nome { font-size: 15px; }
+  .scheda-record { font-size: 11.5px; }
   .scheda-numero { width: 24px; height: 24px; font-size: 13px; left: 4px; bottom: 4px; }
   .scheda-cucito { --d: 24px; left: 4px; bottom: 4px; }
   .scheda-descrizione { display: none; }
+}
+
+/* Schermi larghi: i sei cartellini in due colonne, in ordine di lettura (1 2 / 3 4 / 5 6). Il filo li allaccia a
+   zig-zag da uno spillo all'altro (src/cardthread.ts). Il pannello si allarga per farci stare le due colonne. */
+@media (min-width: 700px) and (min-height: 561px) {
+  .titolo-pannello { width: min(960px, 100% - 48px); }
+  .livelli { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 40px; }
+  .sottotitolo { max-width: none; }
+  .titolo-piede { width: min(520px, 100%); }
 }
 
 @media (prefers-reduced-motion: reduce) {

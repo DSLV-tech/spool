@@ -145,6 +145,31 @@ export interface HotIron {
   deck: number;
 }
 
+/**
+ * Tarma in volo: segue `path` (scarto da `base` al tempo t, dipende solo dal tempo) e punge chi tocca.
+ * Niente collider: è un pericolo, come gli aghi.
+ */
+export interface Moth {
+  base: THREE.Vector3;
+  path: (t: number) => THREE.Vector3;
+  pos: THREE.Vector3;
+  mesh: THREE.Object3D;
+  /** Le due ali: battono attorno all'asse del corpo. */
+  wings: [THREE.Object3D, THREE.Object3D];
+}
+
+/** Volo avanti e indietro lungo `axis` (ampiezza compresa), con velocità angolare `speed`. */
+export const lineFlight =
+  (axis: THREE.Vector3, speed: number, phase = 0) =>
+  (t: number): THREE.Vector3 =>
+    axis.clone().multiplyScalar(Math.sin(t * speed + phase));
+
+/** Volo in cerchio di raggio `r` attorno alla base, con velocità angolare `speed` (positiva: da +z verso +x). */
+export const circleFlight =
+  (r: number, speed: number, phase = 0) =>
+  (t: number): THREE.Vector3 =>
+    new THREE.Vector3(Math.sin(t * speed + phase) * r, 0, Math.cos(t * speed + phase) * r);
+
 export interface Level {
   spawn: THREE.Vector3;
   /** Direzione iniziale della camera (yaw): la strada va da quella parte. */
@@ -156,6 +181,7 @@ export interface Level {
   bouncers: Bouncer[];
   steams: Steam[];
   irons: HotIron[];
+  moths: Moth[];
   collectibles: Collectible[];
   /** Il bottone d'oro nascosto, fuori dalla strada: non conta per il totale, sblocca un colore del filo. */
   secret: Secret | null;
@@ -221,6 +247,7 @@ export class Builder {
       bouncers: [],
       steams: [],
       irons: [],
+      moths: [],
       collectibles: [],
       secret: null,
       coins: null,
@@ -297,6 +324,7 @@ export class Builder {
       ...l.anchors.map((a) => a.ring),
       ...l.anchors.flatMap((a) => (a.reel ? [a.reel] : [])),
       ...l.steams.flatMap((s) => s.puffs),
+      ...l.moths.map((m) => m.mesh),
       l.goal.mesh,
     ]);
     const keepMaterials = new Set<THREE.Material>([...l.checkpoints.map((c) => c.metal), ...l.anchors.map((a) => a.head)]);
@@ -1049,6 +1077,45 @@ export class Builder {
     }
   }
 
+  /** Cuscino di velluto rosso con la cima a `bottom + 0.25`: ci poggia il ditale d'oro del finale. */
+  cushion(x: number, bottom: number, z: number): void {
+    const tex = fabricTexture('#9e1f2e').clone();
+    tex.repeat.set(1, 1);
+    tex.needsUpdate = true;
+    const mesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.6, 1.75, 0.25, 32),
+      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 }),
+    );
+    mesh.position.set(x, bottom + 0.125, z);
+    this.add(mesh);
+    this.world.createCollider(this.R.ColliderDesc.cylinder(0.125, 1.75).setTranslation(x, bottom + 0.125, z));
+  }
+
+  /** Tarma che vola attorno a `base` seguendo `path` (`lineFlight`, `circleFlight`). */
+  moth(base: THREE.Vector3, path: (t: number) => THREE.Vector3): void {
+    const mesh = new THREE.Group();
+    const body = this.props.get('tarma');
+    body.scale.setScalar(0.8);
+    const wings: THREE.Object3D[] = [];
+    for (const side of [1, -1]) {
+      const hinge = new THREE.Group();
+      const wing = this.props.get('tarma_ala');
+      wing.scale.set(side * 0.8, 0.8, 0.8);
+      hinge.add(wing);
+      hinge.position.y = 0.12;
+      wings.push(hinge);
+    }
+    mesh.add(body, ...wings);
+    // Le ombre di ali che battono costano e si vedono poco: le fa solo il corpo.
+    this.scene.add(mesh);
+    body.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.castShadow = true;
+    });
+    const pos = base.clone().add(path(0));
+    mesh.position.copy(pos);
+    this.level.moths.push({ base: base.clone(), path, pos, mesh, wings: [wings[0]!, wings[1]!] });
+  }
+
   collectible(x: number, y: number, z: number): void {
     this.coinColors.push(BUTTON_COLORS[this.level.collectibles.length % BUTTON_COLORS.length]!);
     this.level.collectibles.push({ pos: new THREE.Vector3(x, y, z), taken: false });
@@ -1331,6 +1398,16 @@ export function updateLevel(level: Level, t: number, dt: number): void {
     b.squash = Math.max(0, b.squash - dt * 4);
     b.mesh.scale.y = 1 - 0.12 * Math.sin(b.squash * Math.PI);
   }
+  for (const m of level.moths) {
+    m.pos.copy(m.base).add(m.path(t));
+    // Guarda dove va: la direzione da qui a un attimo dopo.
+    const ahead = m.base.clone().add(m.path(t + 0.05)).sub(m.pos);
+    if (ahead.lengthSq() > 1e-6) m.mesh.rotation.y = Math.atan2(ahead.x, ahead.z);
+    m.mesh.position.set(m.pos.x, m.pos.y + Math.sin(t * 3.1) * 0.18, m.pos.z);
+    const flap = Math.sin(t * 22) * 0.75;
+    m.wings[0].rotation.z = flap;
+    m.wings[1].rotation.z = -flap;
+  }
   for (const s of level.steams) {
     const span = s.top - s.bottom + 3;
     s.puffs.forEach((puff, i) => {
@@ -1369,6 +1446,13 @@ export function touchesNeedle(level: Level, pos: THREE.Vector3, foot: number, ra
       pos.y - foot < n.tip + n.height,
   );
 }
+
+/** Vero se Spool (centro `pos`) tocca una tarma. */
+export function touchesMoth(level: Level, pos: THREE.Vector3): boolean {
+  return level.moths.some((m) => m.pos.distanceTo(pos) < MOTH_RADIUS);
+}
+/** Distanza dal centro di una tarma entro cui punge (corpo della tarma più quello di Spool). */
+export const MOTH_RADIUS = 1.25;
 
 /** Vero se `ground` è il collider di una piattaforma che si muove (bottone, metro girevole, ferro). */
 export function isMovingGround(level: Level, ground: RAPIER.Collider): boolean {

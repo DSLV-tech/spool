@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d';
-import { Builder, mannequinRadius, MANNEQUIN_TOP, swing, TABLE_Y, type Level } from './level';
+import { Builder, circleFlight, lineFlight, mannequinRadius, MANNEQUIN_TOP, swing, TABLE_Y, type Level } from './level';
 import { liftWave, type LiftTiming } from './logic/lift';
 import type { MedalTimes } from './logic/medals';
 import type { Props } from './props';
@@ -440,11 +440,96 @@ function manichino(b: Builder): void {
   b.goal(M.x, MANNEQUIN_TOP, M.z);
 }
 
+/** Il finale: la torre del ditale d'oro e la tarma che le gira intorno (centro, quota e raggio del volo). */
+export const FINALE_TOWER = { x: 0, z: -108.5, top: 10, flight: { y: 10.8, r: 4, speed: 0.9 } };
+
+/**
+ * Sesto livello, il finale: "Il ditale d'oro". Un pezzo per ogni livello, in fila verso il ditale d'oro vero,
+ * su una torre di rocchetti: rocchetti a scalini, il metro girevole, la spugna, gli spilli per il filo, la stoffa
+ * che scorre di lato, i bottoni sospesi e una bobina. In più le tarme, che volano e pungono.
+ */
+function finale(b: Builder): void {
+  b.backdrop(
+    { minX: -22, maxX: 22, minZ: -118, maxZ: 8 },
+    [[-15, 5], [14, -3], [-17, -36], [16, -50], [-18, -84], [17, -96], [-14, -116], [15, -118]],
+  );
+  b.sewingMachine(v(40, TABLE_Y, -64), -Math.PI / 2, false);
+  b.level.spawn.set(0, 1.4, 0);
+  b.level.startYaw = 0;
+
+  // 1. Rocchetti a scalini; tra il terzo e il quarto passa una tarma.
+  b.spool(0, 0, 0, 3);
+  b.spool(0, -7.5, 1, 2);
+  b.spool(3, -12.5, 2.2, 2);
+  b.spool(-0.5, -17.5, 3.2, 2);
+  b.collectible(0, 2.2, -7.5);
+  b.collectible(3, 3.4, -12.5);
+  b.collectible(-0.5, 4.4, -17.5);
+  b.moth(v(1, 3.6, -15), lineFlight(v(5, 0, 0), 1.2));
+
+  // 2. Il metro girevole, tra due rocchetti: si sale da una punta, mezzo giro, si scende dall'altra.
+  b.rotatingRuler(v(0, 3.2, -24.5), 9, 0.6, 0, 2);
+  b.collectible(4, 4.4, -24.5);
+  b.collectible(0, 4.4, -28.5);
+  // Il bottone d'oro: sulla punta che passa a −x, il braccio che la strada non usa.
+  b.secret(-4.5, 4.4, -24.5);
+  b.spool(0, -31.5, 3.2, 2);
+  b.checkpoint(1.3, 3.2, -31.5);
+  b.collectible(-1.3, 4.4, -31.5);
+
+  // 3. La spugna sul tavolo rilancia su un ditale grande.
+  b.sponge(0, -38.4, -3, 2.4, 22);
+  b.collectible(0, 1, -38.4);
+  b.collectible(0, 4.6, -41.4);
+  b.thimblePlatform(0, -45.4, 3, 2.6);
+  b.checkpoint(1.3, 3, -45.4);
+  b.collectible(-1.2, 4, -45.4);
+
+  // 4. Due spilli appesi a un nastro: si attraversa col filo fino al ditale dopo.
+  b.ribbon(v(0, 16.4, -47.3), v(0, 16.4, -67.3));
+  b.anchor(v(0, 10.2, -53.3));
+  b.anchor(v(0, 10.2, -60.8));
+  b.collectible(0, 4.2, -53.8);
+  b.collectible(0, 6.3, -60.8);
+  b.thimblePlatform(0, -67.3, 1.6, 2.6);
+  b.checkpoint(1.3, 1.6, -67.3);
+  b.collectible(-1.2, 2.6, -67.3);
+
+  // 5. La stoffa che scorre di lato, verso +x, su una pila larga; a metà passa una tarma.
+  b.fabricPile(-6, 6, -80, -70, TABLE_Y, 1.52 - TABLE_Y);
+  b.conveyor(-6, 6, -80, -70, 1.6, 2.2);
+  b.collectible(-1.5, 2.8, -73);
+  b.collectible(1.5, 2.8, -77);
+  b.moth(v(0, 2.4, -75), lineFlight(v(5, 0, 0), 1.3, Math.PI));
+
+  // 6. Bottoni sospesi: uno di lato, uno su e giù, uno avanti e indietro.
+  b.movingButton(v(0, 1.6, -83.9), v(3, 0, 0), swing(1.2), 1.7);
+  b.movingButton(v(0, 2.6, -87.9), v(0, 1.4, 0), swing(1.5, 1), 1.7);
+  b.movingButton(v(0, 2, -94.4), v(0, 0, 1.5), swing(1.3, Math.PI), 1.7);
+  b.collectible(0, 4, -85.9);
+  b.collectible(0, 4.4, -91);
+  b.thimblePlatform(0, -102.4, 2.6, 2.6);
+  b.checkpoint(1.3, 2.6, -102.4);
+  b.collectible(-1.2, 3.6, -102.4);
+
+  // 7. La torre del ditale d'oro: una bobina tira su, e in cima gira una tarma. Al centro non arriva.
+  const T = FINALE_TOWER;
+  b.spool(T.x, T.z, T.top, 3);
+  b.bobbin(v(T.x, T.top + 1.6, T.z + 3.8), v(T.x, T.top - 0.4, T.z + 2.2));
+  b.collectible(T.x, T.top - 0.6, T.z + 3.8);
+  b.moth(v(T.x, T.flight.y, T.z), circleFlight(T.flight.r, T.flight.speed));
+  // Davanti al cuscino, dove si arriva: dietro il ditale d'oro finirebbe il livello prima di prenderli.
+  b.collectible(T.x + 1.2, T.top + 1.2, T.z + 2.2);
+  b.collectible(T.x - 1.2, T.top + 1.2, T.z + 2.2);
+  b.cushion(T.x, T.top, T.z);
+  b.goal(T.x, T.top + 0.25, T.z);
+}
+
 export interface LevelDef {
   name: string;
   /** Una riga per la scheda del livello nel menu. */
   blurb: string;
-  /** Secondi per oro, argento e bronzo (il bot ci mette 39, 58, 42, 35 e 28,5 s). */
+  /** Secondi per oro, argento e bronzo (il bot ci mette 39, 58, 42, 35, 28,5 e 44,7 s). */
   medals: MedalTimes;
   build(b: Builder): void;
 }
@@ -455,6 +540,7 @@ export const LEVELS: LevelDef[] = [
   { name: "L'asse da stiro", blurb: 'Il ferro caldo, il vapore e le mollette', medals: [55, 70, 105], build: stiro },
   { name: 'La scatola da cucito', blurb: 'Scomparti, gomitoli e bottoni sospesi', medals: [46, 58, 88], build: scatola },
   { name: 'Il manichino', blurb: 'Bobine che riavvolgono e un metro a spirale', medals: [37, 47, 71], build: manichino },
+  { name: "Il ditale d'oro", blurb: 'Un pezzo di ogni livello, e le tarme', medals: [58, 74, 112], build: finale },
 ];
 
 export function buildLevel(index: number, R: Rapier, world: RAPIER.World, scene: THREE.Scene, props: Props): Level {

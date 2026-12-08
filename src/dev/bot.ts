@@ -1,4 +1,4 @@
-import { aroundMannequin, MANNEQUIN, onTape } from '../levels';
+import { aroundMannequin, FINALE_TOWER, MANNEQUIN, onTape } from '../levels';
 
 /**
  * Bot di collaudo: gioca un livello dall'inizio al ditale d'oro usando solo i comandi del giocatore
@@ -27,6 +27,8 @@ export interface BotState {
   rotators: number[];
   /** Quota della punta di ogni ago. */
   needles: number[];
+  /** Posizione di ogni tarma. */
+  moths: number[][];
   /** Bottoni ancora da raccogliere. */
   missing: number[][];
 }
@@ -428,7 +430,99 @@ const manichino = (): Step[] => {
     { kind: 'walk', label: "ditale d'oro", to: [MANNEQUIN.x, MANNEQUIN.z] },
   ];
 };
-const ROUTES = [sartoria, macchina, stiro, scatola, manichino];
+/** Metro girevole del finale e angolo da cui il braccio è allineato con la strada. */
+const FINALE_PIVOT: XZ = [0, -24.5];
+const onFinaleRuler = (r: number) => (s: BotState): XZ => {
+  const a = s.rotators[0]!;
+  const ends = [1, -1].map((k): XZ => [FINALE_PIVOT[0] + k * r * Math.cos(a), FINALE_PIVOT[1] - k * r * Math.sin(a)]);
+  const dist = (p: XZ) => Math.hypot(p[0] - s.pos[0]!, p[1] - s.pos[2]!);
+  return dist(ends[0]!) < dist(ends[1]!) ? ends[0]! : ends[1]!;
+};
+const moth = (s: BotState, i: number) => s.moths[i]!;
+/** Angolo della tarma della torre attorno al suo centro (0 = verso +z, cresce verso +x), tra 0 e 2π. */
+const towerMothAngle = (s: BotState) => {
+  const m = moth(s, 2);
+  const a = Math.atan2(m[0]! - FINALE_TOWER.x, m[2]! - FINALE_TOWER.z);
+  return (a + 2 * Math.PI) % (2 * Math.PI);
+};
+
+const finale = (): Step[] => [
+  { kind: 'walk', label: 'bordo del rocchetto di partenza', to: [0, -2.7], tol: 0.3 },
+  { kind: 'jump', label: 'secondo rocchetto', to: [0, -7.5], at: 5 },
+  { kind: 'jump', label: 'terzo rocchetto', to: [3, -12.5], at: 4.3 },
+  { kind: 'walk', label: 'bordo verso il quarto', to: [2.3, -13.9], tol: 0.25 },
+  {
+    kind: 'wait',
+    label: 'attesa della prima tarma',
+    hold: [2.3, -13.9],
+    // Appena passata verso −x: torna indietro solo dopo il salto.
+    until: (s) => moth(s, 0)[0]! < -2.5 && moth(s, 0)[0]! > -3,
+  },
+  { kind: 'jump', label: 'quarto rocchetto', to: [-0.5, -17.5], at: 9, run: true, land: 1.2 },
+  { kind: 'walk', label: 'bordo verso il metro', to: [-0.2, -19.2], tol: 0.25 },
+  {
+    kind: 'wait',
+    label: 'attesa del metro girevole',
+    hold: [-0.2, -19.2],
+    until: (s) => alongZ(s) > -0.25 && alongZ(s) < -0.12,
+  },
+  { kind: 'jump', label: 'sul metro girevole', to: onFinaleRuler(3.6), at: 9, land: 1.2 },
+  {
+    kind: 'wait',
+    label: 'mezzo giro sul metro (due bottoni)',
+    hold: onFinaleRuler(4),
+    until: (s) => s.pos[2]! < -26.5 && Math.abs(alongZ(s)) < 0.08,
+  },
+  { kind: 'jump', label: 'rocchetto dopo il metro', to: [0, -31.5], at: 9, land: 1.2 },
+  { kind: 'walk', label: 'ditale', to: [1.3, -31.5] },
+  { kind: 'walk', label: 'bottone sul rocchetto', to: [-1.3, -31.5] },
+  { kind: 'walk', label: 'bordo verso la spugna', to: [0, -33.4], tol: 0.25 },
+  { kind: 'jump', label: 'giù sulla spugna', to: [0, -38.4], at: 9, land: 2 },
+  { kind: 'land', label: 'rimbalzo sul ditale grande', to: [0, -45.4], land: 2.5, run: true },
+  { kind: 'walk', label: 'bottone sul ditale', to: [-1.2, -45.4] },
+  { kind: 'walk', label: 'bordo verso gli spilli', to: [0, -47.8], tol: 0.25 },
+  { kind: 'swing', label: 'primo spillo', leap: true, grabAfter: 8, releaseZ: -57.3 },
+  { kind: 'swing', label: 'secondo spillo', leap: false, grabAfter: 22, releaseZ: -64.9 },
+  { kind: 'land', label: 'ditale dopo gli spilli', to: [0, -67.3], land: 2.4 },
+  { kind: 'walk', label: 'bottone sul ditale', to: [-1.2, -67.3] },
+  { kind: 'walk', label: 'bordo verso la stoffa', to: [0, -69.6], tol: 0.3 },
+  {
+    kind: 'wait',
+    label: 'attesa della seconda tarma',
+    hold: [0, -69.6],
+    until: (s) => moth(s, 1)[0]! > 4.2,
+  },
+  { kind: 'walk', label: 'bottone sulla stoffa', to: [-1.5, -73], run: true, keep: true },
+  { kind: 'walk', label: 'secondo bottone sulla stoffa', to: [1.5, -77], run: true, keep: true },
+  { kind: 'walk', label: 'bordo della stoffa', to: [0, -79.6], tol: 0.5 }, // la stoffa spinge di lato: più vicino non si sta
+  { kind: 'wait', label: 'attesa primo bottone', hold: [0, -79.6], until: (s) => Math.abs(s.movers[0]![0]!) < 0.5 },
+  { kind: 'jump', label: 'primo bottone', to: mover(0), at: 9, land: 1.1 },
+  {
+    kind: 'wait',
+    label: 'attesa bottone verticale',
+    hold: mover(0),
+    until: (s) => Math.abs(s.movers[0]![0]!) < 0.5 && moverTop(s, 1) < 2.6,
+  },
+  { kind: 'jump', label: 'bottone verticale', to: mover(1), at: 9, land: 1.1 },
+  { kind: 'wait', label: 'attesa bottone che va e viene', hold: mover(1), until: (s) => s.movers[2]![2]! > -93.3 },
+  { kind: 'jump', label: 'bottone che va e viene', to: mover(2), at: 9, land: 1.8 },
+  { kind: 'wait', label: 'in viaggio verso il ditale', hold: mover(2), until: (s) => s.movers[2]![2]! < -95.6 },
+  { kind: 'jump', label: 'ditale grande', to: [0, -102.4], at: 9, land: 3 },
+  { kind: 'walk', label: 'bottone sul ditale', to: [-1.2, -102.4] },
+  { kind: 'walk', label: 'sotto la bobina della torre', to: [0, -103.2], tol: 0.3 },
+  {
+    kind: 'wait',
+    label: 'attesa della tarma della torre',
+    hold: [0, -103.2],
+    until: (s) => towerMothAngle(s) > 0.3 && towerMothAngle(s) < 0.6,
+  },
+  { kind: 'reel', label: 'bobina della torre', to: [FINALE_TOWER.x, FINALE_TOWER.z + 1], land: 2.8 },
+  { kind: 'walk', label: 'bottone a destra', to: [FINALE_TOWER.x + 1.2, FINALE_TOWER.z + 2.2], tol: 0.4 },
+  { kind: 'walk', label: 'bottone a sinistra', to: [FINALE_TOWER.x - 1.2, FINALE_TOWER.z + 2.2], tol: 0.4 },
+  { kind: 'walk', label: "ditale d'oro", to: [FINALE_TOWER.x, FINALE_TOWER.z] },
+];
+
+const ROUTES = [sartoria, macchina, stiro, scatola, manichino, finale];
 
 export function runBot(api: BotApi, level: number): BotReport {
   const route = ROUTES[level]?.();

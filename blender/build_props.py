@@ -23,6 +23,8 @@ Ogni oggetto ha un nome fisso che il gioco usa per trovarlo. Convenzioni (in coo
                  il filo usa il materiale "filo".
   - manichino    manichino da sarta a scala del gioco, origine alla base sul tavolo; il busto (materiale
                  "tessuto") segue MANICHINO_PROFILO, il pomolo in cima arriva a quota 41.6.
+  - tarma        corpo della tarma, testa verso +Z del gioco, origine all'attacco delle ali.
+  - tarma_ala    ala destra (verso +X), cerniera all'origine: il gioco la specchia per la sinistra.
 I materiali hanno nomi che il gioco riconosce per applicare le sue texture (legno, filo, ditale, tessuto).
 """
 
@@ -87,6 +89,9 @@ M = {
     "ferro": material("ferro", "#7cc6c0", 0.1, 0.3),
     "manico": material("manico", "#f3e6cf", 0, 0.4),
     "molla": material("molla", "#c9ced4", 1, 0.25),
+    "tarma": material("tarma", "#8d7a5e", 0, 0.9),
+    "ala": material("ala", "#cdb892", 0, 0.8),
+    "macchia": material("macchia", "#6b5a44", 0, 0.85),
 }
 
 
@@ -639,13 +644,45 @@ def manichino():
     return finish(join(parts, "manichino"), "manichino", angle=40)
 
 
+def tarma():
+    """
+    Corpo della tarma, lungo ~2,3 con la testa verso -Y di Blender (+Z del gioco), origine all'attacco delle ali.
+    Le ali sono un oggetto a parte (`tarma_ala`) perché il gioco le fa battere.
+    """
+    belly = sphere(1.0, (0, 0.5, -0.05), M["tarma"], 24, 12)
+    belly.scale = (0.36, 0.72, 0.32)
+    chest = sphere(0.4, (0, -0.3, 0.02), M["tarma"], 24, 12)
+    head = sphere(0.27, (0, -0.8, 0.05), M["tarma"], 20, 10)
+    parts = [belly, chest, head]
+    for side in (-1, 1):
+        eye = sphere(0.11, (side * 0.17, -0.95, 0.1), M["nero"], 16, 8)
+        antenna = cylinder(0.035, 0.9, mat=M["macchia"], verts=8, r2=0.012)
+        antenna.location = (side * 0.28, -1.3, 0.4)
+        antenna.rotation_euler = (math.radians(-60), side * math.radians(-30), 0)
+        parts += [eye, antenna]
+    return finish(join(parts, "tarma"), "tarma", angle=60)
+
+
+def tarma_ala():
+    """Ala destra della tarma (verso +X), cerniera all'origine: due lobi e due macchie scure sopra."""
+    front = prism("ala_davanti", [(0, -0.45), (0.7, -0.85), (1.6, -0.75), (1.9, -0.3), (1.4, 0.15), (0, 0.15)],
+                  -0.025, 0.025, M["ala"])
+    back = prism("ala_dietro", [(0, 0.05), (1.1, 0.25), (1.25, 0.65), (0.8, 0.95), (0, 0.6)], -0.03, 0.02, M["ala"])
+    spots = []
+    for x, y, r in ((1.15, -0.45, 0.22), (0.7, 0.5, 0.16)):
+        spot = sphere(r, (x, y, 0.03), M["macchia"], 16, 8)
+        spot.scale = (1, 0.8, 0.12)
+        spots.append(spot)
+    return finish(join([front, back] + spots, "tarma_ala"), "tarma_ala", angle=60)
+
+
 # ---------------------------------------------------------------- costruzione, export e render
 
 objs = []
 body, leg = rocchetto()
 objs += [body, leg]
 for build in (flangia, anima, bottone, spillo, ditale, puntaspilli, lama, impugnatura, macchina, ago, piedino,
-              ferro, molletta, gomitolo, manichino):
+              ferro, molletta, gomitolo, manichino, tarma, tarma_ala):
     objs.append(build())
 
 # Il gioco ignora la posizione degli oggetti: li mettiamo in fila solo per il render di controllo.

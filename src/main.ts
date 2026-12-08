@@ -8,7 +8,7 @@ import { formatTime, Hud } from './hud';
 import type { BotApi } from './dev/bot';
 import { Input } from './input';
 import { Props } from './props';
-import { TABLE_Y, groundCarry, isMovingGround, poseCoins, pushOutOfMovers, steamAt, touchesIron, touchesNeedle, updateLevel, type Anchor, type Level, type Secret } from './level';
+import { TABLE_Y, groundCarry, isMovingGround, poseCoins, pushOutOfMovers, steamAt, touchesIron, touchesMoth, touchesNeedle, updateLevel, type Anchor, type Level, type Secret } from './level';
 import { buildLevel, LEVELS } from './levels';
 import { DEFAULT_MOVE, restState, stepMovement } from './logic/movement';
 import { readSave, recordFinish, recordOf, recordSecret, secretsFound, writeSave } from './logic/save';
@@ -244,7 +244,9 @@ async function main(): Promise<void> {
     hud.setTime(0);
   }
 
-  function respawn(fell: boolean, burned = false): void {
+  /** Torna all'ultimo ditale; con `fell` è una caduta (o una puntura, una scottatura, una tarma) e si conta. */
+  function respawn(fell: boolean, cause: 'punto' | 'scotta' | 'tarma' = 'punto'): void {
+    const burned = cause === 'scotta';
     if (fell) {
       // Scossone e sbuffo (di vapore se ci si è scottati) dove si è stati presi, poi si torna al ditale.
       follow.shake(0.55);
@@ -255,7 +257,7 @@ async function main(): Promise<void> {
       falls++;
       if (burned) sfx.burn();
       else sfx.fall();
-      hud.flash(burned ? 'Scotta!' : 'Punto!');
+      hud.flash(burned ? 'Scotta!' : cause === 'tarma' ? 'Una tarma!' : 'Punto!');
     }
   }
 
@@ -315,7 +317,15 @@ async function main(): Promise<void> {
     const next = nextMedal(recordOf(save, stage.index).bestTime, medals);
     const goal = next ? ` · per ${next.medal === 'bronzo' ? 'il bronzo' : `l'${next.medal}`} sotto ${formatTime(next.limit)}` : '';
     hud.setText('record-fine', recordText(stage.index) + goal);
-    hud.nextButton.hidden = stage.index + 1 >= LEVELS.length;
+    const last = stage.index + 1 >= LEVELS.length;
+    hud.nextButton.hidden = last;
+    // L'ultimo livello chiude il gioco: il ditale d'oro vero, e quanti bottoni d'oro si sono trovati in tutto.
+    hud.setText('titolo-fine', last ? "Il ditale d'oro è tuo!" : "Ditale d'oro!");
+    hud.setEnding(
+      last
+        ? `Spool ha attraversato tutta la sartoria. Bottoni d'oro trovati: ${secretsFound(save)} su ${LEVELS.length}.`
+        : null,
+    );
     showMenu();
     setMode('won');
   }
@@ -497,7 +507,8 @@ async function main(): Promise<void> {
       return;
     }
     if (pos.y < level.killY || touchesNeedle(level, pos, PLAYER_FOOT, NEEDLE_RADIUS)) respawn(true);
-    else if (touchesIron(level, pos, PLAYER_FOOT, PLAYER_RADIUS)) respawn(true, true);
+    else if (touchesIron(level, pos, PLAYER_FOOT, PLAYER_RADIUS)) respawn(true, 'scotta');
+    else if (touchesMoth(level, pos)) respawn(true, 'tarma');
   }
 
   /** Il fantasma corre accanto a Spool con il tempo del giro in corso; sparisce quando il suo giro finisce. */
@@ -741,6 +752,7 @@ async function main(): Promise<void> {
         movers: stage.level.movers.map((m) => m.pos.toArray()),
         rotators: stage.level.rotators.map((r) => r.angle),
         needles: stage.level.needles.map((n) => n.tip),
+        moths: stage.level.moths.map((m) => m.pos.toArray()),
         missing: stage.level.collectibles.filter((c) => !c.taken).map((c) => c.pos.toArray()),
       }),
       start: (index) => startLevel(index),

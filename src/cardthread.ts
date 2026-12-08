@@ -103,13 +103,22 @@ export class CardThreads {
       const cx = a.offsetLeft + a.offsetWidth / 2;
       const ya = a.offsetTop + 13;
       const yb = b.offsetTop + 13;
-      const edge = s.side > 0 ? a.offsetLeft + a.offsetWidth - 2 : a.offsetLeft + 2;
-      // Tesa sporge meno e non pende; nel rimbalzo (tensione sotto zero) pende un po' di più.
-      const bulge = s.side * BULGE * (1 - 0.7 * s.t);
       const sag = SAG * (1 - s.t);
-      const d =
-        `M ${cx} ${ya} L ${edge} ${ya} ` +
-        `C ${edge + bulge * 1.35} ${ya + sag}, ${edge + bulge * 1.35} ${yb + sag}, ${edge} ${yb} L ${cx} ${yb}`;
+      let d: string;
+      if (Math.abs(a.offsetLeft - b.offsetLeft) < 2) {
+        // In colonna: il filo esce di lato, sporge e rientra nello spillo sotto.
+        const edge = s.side > 0 ? a.offsetLeft + a.offsetWidth - 2 : a.offsetLeft + 2;
+        // Tesa sporge meno e non pende; nel rimbalzo (tensione sotto zero) pende un po' di più.
+        const bulge = s.side * BULGE * (1 - 0.7 * s.t);
+        d =
+          `M ${cx} ${ya} L ${edge} ${ya} ` +
+          `C ${edge + bulge * 1.35} ${ya + sag}, ${edge + bulge * 1.35} ${yb + sag}, ${edge} ${yb} L ${cx} ${yb}`;
+      } else {
+        // In due colonne: da uno spillo all'altro, a zig-zag come un'allacciatura, pendendo nel mezzo.
+        const bx = b.offsetLeft + b.offsetWidth / 2;
+        const drop = sag * 2.2;
+        d = `M ${cx} ${ya} C ${cx + (bx - cx) / 3} ${ya + drop}, ${bx - (bx - cx) / 3} ${yb + drop}, ${bx} ${yb}`;
+      }
       s.path.setAttribute('d', d);
       s.sheen.setAttribute('d', d);
     });
