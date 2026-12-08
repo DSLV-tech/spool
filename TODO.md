@@ -105,6 +105,9 @@ non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di dis
       i piedi di Spool, da 1884 a 1148). Sulle piattaforme grandi il bordo resta tondo. Indici disegnati per
       frame (tutte le mesh visibili, misurato solo dopo): 0,80–0,90 M secondo il livello.
 - [ ] Ancora da ridurre, se serve: i gruppi uniti coprono tutto il livello e non si escludono mai
+- [x] Installabile come app (`public/manifest.webmanifest`, icone in `public/icone/` da `scripts/icone.mjs`): dalla
+      schermata Home parte a tutto schermo, senza barra dell'indirizzo. Chrome lo riconosce installabile
+      (`beforeinstallprompt`). **Mai provato su un telefono vero**, né su iPhone (Condividi → Aggiungi a Home).
 - [x] HUD su schermi stretti (provato in Chrome da 320 a 1280 px): il nastro degli avvisi scala testo, margini e
       code e non esce più dallo schermo (a 360 px usciva di 42 px per lato), un avviso lungo va su due righe;
       il metro del tempo si accorcia e non copre più la latta, il tempo resta al centro del nastro visibile

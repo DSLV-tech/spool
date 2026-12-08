@@ -116,6 +116,9 @@ Stato alla consegna: unit test, e2e e build passano. Il bot finisce tutti i live
   (che farebbero fallire l'e2e). Originali in `art/gemini/` (fuori da git). Generate dal Gemini web via
   Chrome; in alternativa `npm run immagini` (`scripts/immagini.mjs`, serve `GEMINI_API_KEY`) con gli stessi prompt.
   `vittoria.jpg` è ritagliata dentro la cornice di legno che Gemini aveva disegnato.
+- **App installabile**: `public/manifest.webmanifest` (a tutto schermo) e i meta per iPhone in `index.html`. Le icone
+  in `public/icone/` le fa `node scripts/icone.mjs` da `blender/renders/spool.png` (render di Spool da solo, in coda
+  a `npm run models`); `sharp` arriva con `@gltf-transform/cli`.
 - `blender/compress.mjs` — comprime il GLB con meshopt dopo l'export (parte di `npm run models`) e controlla
   che ingombri e UV non cambino. Per la quantizzazione `Props.get()` restituisce un gruppo con il nodo dentro:
   non azzerare la trasformazione del nodo.

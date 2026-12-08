@@ -690,4 +690,16 @@ if "--no-render" not in sys.argv:
     cam.rotation_euler = (math.radians(66), 0, math.radians(6))
     scene.render.filepath = os.path.join(RENDERS, "stiro.png")
     bpy.ops.render.render(write_still=True)
+
+    # Spool da solo, quadrato e su fondo trasparente: la sorgente delle icone dell'app (scripts/icone.mjs).
+    for o in scene.objects:
+        o.hide_render = o not in (body, leg, leg2, cam)
+    body.location = (0, 0, 1.6)
+    cam_data.type = "ORTHO"
+    cam_data.ortho_scale = 3.4
+    cam.location = (0, -12, 1.55 + 12 * math.tan(math.radians(8)))
+    cam.rotation_euler = (math.radians(82), 0, 0)
+    scene.render.resolution_x = scene.render.resolution_y = 1024
+    scene.render.filepath = os.path.join(RENDERS, "spool.png")
+    bpy.ops.render.render(write_still=True)
     print("RENDER FATTI")
