@@ -733,16 +733,49 @@ h1.logo img {
 
 /* ------------------------------------------------------------------ schermi stretti */
 
-@media (max-width: 760px), (max-height: 560px) {
-  .titolo-pannello { margin: auto; padding: 28px 18px 20px; gap: 12px; }
+/* Il menu deve stare tutto nello schermo, senza scorrere (si scorre solo aprendo "Comandi").
+   Tre gradini: schermi piccoli in genere, telefoni in verticale molto bassi, telefoni in orizzontale. */
+@media (max-width: 760px), (max-height: 940px) {
+  .titolo-pannello { margin: auto; padding: 22px 16px 16px; gap: 10px; }
   .titolo-arte { background: rgb(59 36 24 / 0.2); }
-  .scheda-arte { width: 92px; }
-  .scheda-nome { font-size: 18px; }
+  /* Il logo segue l'altezza dello schermo (proporzioni 1100 × 586). */
+  h1.logo img { width: min(420px, 100%, 48vh); }
+  .scheda-livello { padding: 22px 12px 10px; gap: 12px; }
+  .scheda-arte { width: 76px; }
+  .scheda-nome { font-size: 17px; }
+  .scheda-descrizione, .scheda-record { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .impostazioni { gap: 6px; }
+  .impostazioni .bottone.piccolo { font-size: 13px; padding: 6px 12px; }
   h2 { font-size: 42px; }
 }
-@media (max-height: 560px) {
-  h1.logo img { width: min(260px, 100%); }
+@media (max-height: 760px) {
   .sottotitolo { display: none; }
+}
+@media (max-height: 620px) and (orientation: portrait) {
+  .titolo-pannello { padding: 18px 14px 12px; gap: 7px; }
+  h1.logo img { width: min(420px, 100%, 28vh); }
+  .livelli { gap: 7px; }
+  .scheda-arte { width: 64px; }
+  .guida summary { padding-block: 2px; }
+}
+/* Telefono in orizzontale: due colonne, il marchio e le impostazioni a sinistra, i cartellini a destra. */
+@media (max-height: 560px) and (orientation: landscape) {
+  .titolo-pannello {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    grid-template-areas: 'marchio livelli' 'guida livelli' 'impostazioni livelli';
+    align-content: center;
+    align-items: center;
+    column-gap: 22px;
+    row-gap: 8px;
+    width: min(860px, 100% - 32px);
+    padding: 16px 18px;
+  }
+  .titolo-pannello .marchio { grid-area: marchio; }
+  .titolo-pannello .livelli { grid-area: livelli; gap: 7px; }
+  .titolo-pannello .guida { grid-area: guida; }
+  .titolo-pannello .impostazioni { grid-area: impostazioni; }
+  h1.logo img { width: min(300px, 100%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
