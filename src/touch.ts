@@ -30,6 +30,8 @@ export class TouchControls {
   private lookId: number | null = null;
   private lookLast = { x: 0, y: 0 };
   private enabledNow: boolean;
+  /** Per ogni pulsante, le dita che lo tengono premuto. */
+  private readonly held = new Map<HTMLButtonElement, Set<number>>();
 
   constructor(
     private readonly input: Input,
@@ -49,23 +51,24 @@ export class TouchControls {
 
     this.zone.addEventListener('pointerdown', (e) => this.down(e));
     this.zone.addEventListener('pointermove', (e) => this.move(e));
-    for (const type of ['pointerup', 'pointercancel'] as const) this.zone.addEventListener(type, (e) => this.up(e));
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+      this.zone.addEventListener(type, (e) => this.up(e));
+    }
 
     for (const button of this.layer.querySelectorAll<HTMLButtonElement>('[data-tocco]')) {
       const action = button.dataset.tocco as Action;
+      this.held.set(button, new Set());
       button.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         button.setPointerCapture(e.pointerId);
+        this.held.get(button)!.add(e.pointerId);
         button.classList.add('premuto');
         this.input.press(action);
         if (action === 'jump') this.input.setTouchJump(true);
       });
-      const release = () => {
-        button.classList.remove('premuto');
-        if (action === 'jump') this.input.setTouchJump(false);
-      };
-      button.addEventListener('pointerup', release);
-      button.addEventListener('pointercancel', release);
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+        button.addEventListener(type, (e) => this.releaseButton(button, e.pointerId));
+      }
       // Niente menu del tasto destro o lente su pressione lunga.
       button.addEventListener('contextmenu', (e) => e.preventDefault());
     }
@@ -75,9 +78,16 @@ export class TouchControls {
     // niente lente o selezione su pressione lunga, niente scorrimento. Safari su iPhone non rispetta del tutto
     // `touch-action: none` né `user-scalable`: l'unico modo sicuro è annullare gli eventi touch (non passivi).
     // Gli eventi pointer, che usano i comandi, arrivano lo stesso.
-    for (const type of ['touchstart', 'touchmove', 'touchend'] as const) {
+    for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) {
       this.layer.addEventListener(type, (e) => e.cancelable && e.preventDefault(), { passive: false });
     }
+    // Rete di sicurezza: su un telefono vero a volte il rilascio del dito non arriva come evento pointer, e il
+    // pulsante (o la levetta) restava premuto. Gli eventi touch dicono quali dita sono ancora sullo schermo e
+    // dove si erano appoggiate: tutto ciò che non ne ha più nessuna sopra viene rilasciato.
+    for (const type of ['touchend', 'touchcancel'] as const) {
+      addEventListener(type, (e) => this.sync(e.touches), { capture: true });
+    }
+    addEventListener('blur', () => this.reset());
     // Zoom con due dita su Safari (eventi solo WebKit) e doppio tocco, mentre si gioca.
     for (const type of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) {
       document.addEventListener(type, (e) => this.active && e.preventDefault(), { passive: false });
@@ -146,19 +156,43 @@ export class TouchControls {
 
   private up(e: PointerEvent): void {
     if (e.pointerId === this.stickId) {
-      this.stickId = null;
-      this.stick.hidden = true;
-      this.stick.classList.remove('corsa');
-      this.input.setTouchMove(0, 0, false);
+      this.releaseStick();
     } else if (e.pointerId === this.lookId) {
       this.lookId = null;
     }
   }
 
-  private reset(): void {
-    this.stickId = this.lookId = null;
+  private releaseButton(button: HTMLButtonElement, pointerId: number | null): void {
+    const fingers = this.held.get(button)!;
+    if (pointerId === null) fingers.clear();
+    else fingers.delete(pointerId);
+    if (fingers.size > 0) return;
+    button.classList.remove('premuto');
+    if (button.dataset.tocco === 'jump') this.input.setTouchJump(false);
+  }
+
+  private releaseStick(): void {
+    this.stickId = null;
     this.stick.hidden = true;
-    for (const b of this.layer.querySelectorAll('.premuto')) b.classList.remove('premuto');
+    this.stick.classList.remove('corsa');
+    this.input.setTouchMove(0, 0, false);
+  }
+
+  /** Rilascia i comandi su cui non è rimasto appoggiato nessuno dei tocchi `remaining`. */
+  private sync(remaining: TouchList): void {
+    const targets = [...remaining].map((t) => t.target as Node);
+    const touched = (el: HTMLElement) => targets.some((t) => el.contains(t));
+    for (const button of this.held.keys()) if (!touched(button)) this.releaseButton(button, null);
+    if (!touched(this.zone)) {
+      if (this.stickId !== null) this.releaseStick();
+      this.lookId = null;
+    }
+  }
+
+  private reset(): void {
+    for (const button of this.held.keys()) this.releaseButton(button, null);
+    this.releaseStick();
+    this.lookId = null;
     this.input.releaseTouch();
   }
 }
