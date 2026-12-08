@@ -21,6 +21,8 @@ Ogni oggetto ha un nome fisso che il gioco usa per trovarlo. Convenzioni (in coo
   - molletta     molletta da bucato lunga 1, origine in fondo, ganasce in alto.
   - gomitolo     gomitolo di raggio 1, origine al centro, capo del filo verso +x a quota -0,78;
                  il filo usa il materiale "filo".
+  - manichino    manichino da sarta a scala del gioco, origine alla base sul tavolo; il busto (materiale
+                 "tessuto") segue MANICHINO_PROFILO, il pomolo in cima arriva a quota 41.6.
 I materiali hanno nomi che il gioco riconosce per applicare le sue texture (legno, filo, ditale, tessuto).
 """
 
@@ -591,13 +593,59 @@ def gomitolo():
     return finish(join([core, wraps], "gomitolo"), "gomitolo", angle=60)
 
 
+# Profilo del busto del manichino: (raggio, quota sopra il tavolo). Lo stesso elenco è MANNEQUIN_PROFILE in
+# src/level.ts, che ne ricava collider e rampa del metro: se cambi l'uno, cambia l'altro.
+MANICHINO_PROFILO = [
+    (0.0, 15.6), (5.2, 16.0), (6.8, 17.3), (7.4, 19.5), (7.0, 22.0), (5.8, 25.0), (5.4, 27.0), (6.0, 29.5),
+    (7.0, 32.0), (7.1, 33.8), (6.6, 35.3), (5.4, 36.2), (3.4, 36.7), (2.1, 36.9), (0.0, 37.0),
+]
+
+
+def manichino():
+    """
+    Manichino da sarta a scala del gioco, origine alla base sul tavolo: busto di tela sul profilo
+    MANICHINO_PROFILO, collo con il pomolo di legno (cima a quota 41.6), asta e treppiede di legno.
+    """
+    torso = lathe("busto", MANICHINO_PROFILO, M["tessuto"], steps=72)
+    cylinder_uv(torso, 15.6, 37.0, u_repeat=1.0)
+    # La cucitura del davanti: un cordoncino lungo il profilo, sul lato -Y di Blender (+Z del gioco).
+    seam_pts = [(r + 0.04, h) for r, h in MANICHINO_PROFILO[1:-2]]
+    curve = bpy.data.curves.new("cucitura", "CURVE")
+    curve.dimensions = "3D"
+    curve.bevel_depth = 0.09
+    curve.bevel_resolution = 2
+    spline = curve.splines.new("POLY")
+    spline.points.add(len(seam_pts) - 1)
+    for p, (r, h) in zip(spline.points, seam_pts):
+        p.co = (0.0, -r, h, 1.0)
+    seam = link(bpy.data.objects.new("cucitura", curve))
+    select(seam)
+    bpy.ops.object.convert(target="MESH")
+    seam = bpy.context.view_layer.objects.active
+    set_material(seam, M["legno"])
+    neck = cylinder(2.0, 4.0, z=38.5, mat=M["tessuto"], verts=48)
+    knob = cylinder(2.6, 1.1, z=41.05, mat=M["legno"], verts=48)
+    bevel(knob, 0.2, 3)
+    pole = cylinder(0.6, 15.8, z=7.9, mat=M["legno"], verts=24)
+    collar = cylinder(1.1, 1.2, z=4.0, mat=M["oro"], verts=24)
+    parts = [torso, seam, neck, knob, pole, collar]
+    for k in range(3):
+        a = 2 * math.pi * k / 3 + math.pi / 2
+        leg = cylinder(0.35, 8.0, mat=M["legno"], verts=12)
+        leg.location = (math.cos(a) * 3.3, math.sin(a) * 3.3, 2.0)
+        leg.rotation_euler = (0, math.radians(-62), a)
+        foot = sphere(0.55, (math.cos(a) * 6.8, math.sin(a) * 6.8, 0.3), M["oro"], 16, 8)
+        parts += [leg, foot]
+    return finish(join(parts, "manichino"), "manichino", angle=40)
+
+
 # ---------------------------------------------------------------- costruzione, export e render
 
 objs = []
 body, leg = rocchetto()
 objs += [body, leg]
 for build in (flangia, anima, bottone, spillo, ditale, puntaspilli, lama, impugnatura, macchina, ago, piedino,
-              ferro, molletta, gomitolo):
+              ferro, molletta, gomitolo, manichino):
     objs.append(build())
 
 # Il gioco ignora la posizione degli oggetti: li mettiamo in fila solo per il render di controllo.

@@ -20,7 +20,8 @@ export type PropName =
   | 'piedino'
   | 'ferro'
   | 'molletta'
-  | 'gomitolo';
+  | 'gomitolo'
+  | 'manichino';
 
 const NAMES: PropName[] = [
   'rocchetto_corpo',
@@ -39,6 +40,7 @@ const NAMES: PropName[] = [
   'ferro',
   'molletta',
   'gomitolo',
+  'manichino',
 ];
 
 const isStandard = (m: THREE.Material): m is THREE.MeshStandardMaterial => m instanceof THREE.MeshStandardMaterial;

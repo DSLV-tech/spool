@@ -1,3 +1,5 @@
+import { aroundMannequin, MANNEQUIN, onTape } from '../levels';
+
 /**
  * Bot di collaudo: gioca un livello dall'inizio al ditale d'oro usando solo i comandi del giocatore
  * (direzione, corsa, salto, filo), senza teletrasporti. Gira a passi fissi, quindi è ripetibile.
@@ -13,6 +15,8 @@ export interface BotState {
   total: number;
   falls: number;
   swinging: boolean;
+  /** Lunghezza del filo a cui si è appesi, o null. */
+  rope: number | null;
   elapsed: number;
   /** Indice del livello in corso. */
   level: number;
@@ -42,7 +46,10 @@ type XZ = [number, number];
 type Target = XZ | ((s: BotState) => XZ);
 
 type Step =
-  | { kind: 'walk'; label: string; to: Target; tol?: number; run?: boolean }
+  /** Con `keep` non si ferma all'arrivo: per le tappe in fila lungo una curva. */
+  | { kind: 'walk'; label: string; to: Target; tol?: number; run?: boolean; keep?: boolean }
+  /** Lancia il filo a una bobina, aspetta di essere avvolto, poi salta verso `to`. */
+  | { kind: 'reel'; label: string; to: Target; land: number; run?: boolean }
   | { kind: 'jump'; label: string; to: Target; at: number; run?: boolean; land?: number }
   | { kind: 'wait'; label: string; hold: Target; until: (s: BotState) => boolean }
   | { kind: 'swing'; label: string; leap: boolean; grabAfter: number; releaseZ: number }
@@ -369,7 +376,59 @@ const scatola = (): Step[] => [
   { kind: 'walk', label: 'ditale d\'oro', to: [0, -102.5] },
 ];
 
-const ROUTES = [sartoria, macchina, stiro, scatola];
+const xz = (p: { x: number; z: number }): XZ => [p.x, p.z];
+
+const manichino = (): Step[] => {
+  const { tapeA, tapeB } = MANNEQUIN;
+  /** Tappe in fila lungo un giro di metro, da `from` a `to` (angoli), con lo scarto laterale `side(a)`. */
+  const along = (tape: typeof tapeA, from: number, to: number, side: (a: number) => number): Step[] => {
+    const steps: Step[] = [];
+    const n = Math.ceil(Math.abs(to - from) / 0.2);
+    for (let i = 1; i <= n; i++) {
+      const a = from + ((to - from) * i) / n;
+      steps.push({ kind: 'walk', label: `metro, angolo ${a.toFixed(2)}`, to: xz(onTape(tape, a, side(a))), tol: 0.45, keep: i < n });
+    }
+    return steps;
+  };
+  const shoulder = (a: number, r: number): Step => ({
+    kind: 'walk',
+    label: `spalle, angolo ${a.toFixed(2)}`,
+    to: xz(aroundMannequin(a, r, 0)),
+    tol: 0.35,
+    keep: true,
+  });
+  const b4 = 0.75 + Math.PI;
+  return [
+    { kind: 'walk', label: 'bordo del rocchetto di partenza', to: [0, -2.7], tol: 0.3 },
+    { kind: 'jump', label: 'secondo rocchetto', to: [0, -6.5], at: 4.6, land: 1 },
+    { kind: 'walk', label: 'bordo verso il terzo rocchetto', to: [0.7, -7.9], tol: 0.3 },
+    { kind: 'jump', label: 'terzo rocchetto', to: [2.5, -11.5], at: 4.6, land: 1 },
+    { kind: 'reel', label: 'prima bobina, sulla torre', to: [3.5, -16.5], land: 1.6 },
+    { kind: 'walk', label: 'ditale sulla torre', to: [4.9, -17.2] },
+    { kind: 'walk', label: 'bottone sulla torre', to: [2.4, -17.2] },
+    { kind: 'walk', label: 'bordo della torre', to: [3.26, -18.6], tol: 0.25 },
+    { kind: 'jump', label: 'primo giro di metro', to: xz(onTape(tapeA, 0.35)), at: 9, land: 1.5 },
+    ...along(tapeA, 0.35, 1.65, () => 0),
+    ...along(tapeA, 1.85, 2.3, () => -0.6),
+    ...along(tapeA, 2.5, tapeA.a1 - 0.12, () => 0),
+    { kind: 'reel', label: 'seconda bobina, nella schiena', to: xz(onTape(tapeB, tapeB.a0 + 0.25)), land: 1.5, run: true },
+    ...along(tapeB, tapeB.a0 + 0.25, 4.7, () => 0),
+    ...along(tapeB, 4.75, 5.0, () => 0.65),
+    ...along(tapeB, 5.15, 5.3, () => 0),
+    ...along(tapeB, 5.37, 5.6, () => -0.65),
+    ...along(tapeB, 5.75, tapeB.a1 - 0.12, () => 0),
+    { kind: 'reel', label: 'terza bobina, sulla spalla', to: xz(aroundMannequin(0.75, 4.4, 0)), land: 1.5, run: true },
+    shoulder(1.15, 4.3),
+    shoulder(1.55, 4.75),
+    shoulder(2.05, 4.0),
+    shoulder(2.55, 3.0),
+    shoulder(3.2, 3.9),
+    { kind: 'walk', label: 'sotto la bobina del pomolo', to: xz(aroundMannequin(b4, 4.3, 0)), tol: 0.3 },
+    { kind: 'reel', label: 'ultima bobina, sul pomolo', to: [MANNEQUIN.x, MANNEQUIN.z], land: 3.1, run: true },
+    { kind: 'walk', label: "ditale d'oro", to: [MANNEQUIN.x, MANNEQUIN.z] },
+  ];
+};
+const ROUTES = [sartoria, macchina, stiro, scatola, manichino];
 
 export function runBot(api: BotApi, level: number): BotReport {
   const route = ROUTES[level]?.();
@@ -415,7 +474,7 @@ export function runBot(api: BotApi, level: number): BotReport {
         if (api.state().falls > startFalls || api.state().mode !== 'playing') break;
       }
       // Fermarsi davvero prima della tappa seguente.
-      for (let i = 0; i < 12; i++) tick(0, 0, false, false);
+      if (!step.keep) for (let i = 0; i < 12; i++) tick(0, 0, false, false);
     } else if (step.kind === 'wait') {
       for (; n < LIMIT * 2; n++) {
         const s = api.state();
@@ -452,6 +511,39 @@ export function runBot(api: BotApi, level: number): BotReport {
         const s = api.state();
         const [x, z] = toward(s, resolve(step.to, s), 0.6);
         tick(x, z, false, false);
+      }
+    } else if (step.kind === 'reel') {
+      api.press('thread');
+      tick(0, 0, false, false);
+      if (!api.state().swinging) {
+        log.push('  filo non agganciato');
+      } else {
+        for (; n < LIMIT; n++) {
+          const s = tick(0, 0, false, false);
+          if (s.rope !== null && s.rope <= 1.61 && Math.hypot(s.vel[0]!, s.vel[1]!, s.vel[2]!) < 0.8) break;
+          if (s.falls > startFalls) break;
+        }
+        log.push(`  avvolto in ${n} passi a ${fmt(api.state())}`);
+        api.press('jump');
+        let airborne = false;
+        for (; n < LIMIT; n++) {
+          const s = api.state();
+          const [x, z] = toward(s, resolve(step.to, s), 0.4);
+          const after = tick(x, z, step.run ?? false, rising(s));
+          if (!after.grounded) airborne = true;
+          if (airborne && after.grounded) {
+            const [, , d] = toward(after, resolve(step.to, after), 1);
+            ok = d < step.land;
+            if (!ok) log.push(`  atterrato a ${d.toFixed(2)} dal bersaglio`);
+            break;
+          }
+          if (after.falls > startFalls || after.mode !== 'playing') break;
+        }
+        for (let i = 0; i < 10 && api.state().mode === 'playing'; i++) {
+          const s = api.state();
+          const [x, z] = toward(s, resolve(step.to, s), 0.6);
+          tick(x, z, false, false);
+        }
       }
     } else if (step.kind === 'swing') {
       if (step.leap) {

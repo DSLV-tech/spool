@@ -16,7 +16,8 @@ export const TUNES: readonly Tune[] = [
   { bpm: 92, root: 60, chords: [0, 5, 3, 4], seed: 7 }, // la sartoria: do, giro classico
   { bpm: 108, root: 62, chords: [0, 4, 5, 3], seed: 21 }, // la macchina: re, più svelta
   { bpm: 84, root: 65, chords: [0, 3, 1, 4], seed: 42 }, // l'asse: fa, calma
-  { bpm: 100, root: 57, chords: [0, 4, 3, 4, 0, 5, 3, 4], seed: 77 }, // la scatola: la, giro lungo per il finale
+  { bpm: 100, root: 57, chords: [0, 4, 3, 4, 0, 5, 3, 4], seed: 77 }, // la scatola: la, giro lungo
+  { bpm: 96, root: 64, chords: [0, 5, 1, 4], seed: 105 }, // il manichino: mi, sale
 ];
 
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d';
-import { Builder, swing, TABLE_Y, type Level } from './level';
+import { Builder, mannequinRadius, MANNEQUIN_TOP, swing, TABLE_Y, type Level } from './level';
 import { liftWave, type LiftTiming } from './logic/lift';
 import type { MedalTimes } from './logic/medals';
 import type { Props } from './props';
@@ -336,11 +336,115 @@ function scatola(b: Builder): void {
   b.goal(0, 9, -102.5);
 }
 
+/**
+ * Quinto livello: il manichino. Dal tavolo si sale in verticale: una bobina tira su fino a una torre di
+ * rocchetti, il metro avvolto attorno ai fianchi porta dietro, un'altra bobina al secondo giro di metro sul
+ * petto, una terza sulle spalle e l'ultima sul pomolo in cima, dove sta il ditale d'oro.
+ * Gli angoli attorno al manichino: 0 guarda verso la partenza (+z), π/2 verso +x.
+ */
+export const MANNEQUIN = {
+  x: 0,
+  z: -30,
+  /** I due giri di metro: da angolo e quota a0, y0 ad a1, y1. */
+  tapeA: { a0: 0.2, a1: Math.PI + 0.3, y0: 10, y1: 16 },
+  tapeB: { a0: Math.PI + 1.1, a1: 2 * Math.PI + 0.5, y0: 20.5, y1: 24.5 },
+  /** Larghezza del metro e scarto dal busto (come in `Builder.tapeSpiral`). */
+  tapeWidth: 2.4,
+};
+type Tape = (typeof MANNEQUIN)['tapeA'];
+
+/** Punto attorno al manichino all'angolo `a`, a distanza `r` dall'asse e a quota `y`. */
+export function aroundMannequin(a: number, r: number, y: number): THREE.Vector3 {
+  return v(MANNEQUIN.x + Math.sin(a) * r, y, MANNEQUIN.z + Math.cos(a) * r);
+}
+
+/** Quota del metro `tape` all'angolo `a`. */
+export const tapeY = (tape: Tape, a: number): number => tape.y0 + ((tape.y1 - tape.y0) * (a - tape.a0)) / (tape.a1 - tape.a0);
+
+/** Punto sul metro `tape` all'angolo `a`, `side` metri verso fuori dal centro del nastro (negativo: verso il busto). */
+export function onTape(tape: Tape, a: number, side = 0): THREE.Vector3 {
+  const y = tapeY(tape, a);
+  const h = y - TABLE_Y;
+  const inner = Math.max(mannequinRadius(h), mannequinRadius(h + 0.3)) + 0.12;
+  return aroundMannequin(a, inner + MANNEQUIN.tapeWidth / 2 + side, y);
+}
+
+function manichino(b: Builder): void {
+  const M = MANNEQUIN;
+  const { tapeA, tapeB } = M;
+  b.backdrop(
+    { minX: -22, maxX: 22, minZ: -50, maxZ: 8 },
+    [[-14, 4], [13, -2], [-17, -18], [17, -24], [-16, -44], [15, -48]],
+  );
+  b.sewingMachine(v(-52, TABLE_Y, -36), Math.PI / 2, false);
+  b.level.spawn.set(0, 1.4, 0);
+  b.level.startYaw = 0; // si guarda verso -z, verso il manichino
+  b.mannequin(M.x, M.z);
+  const coin = (p: THREE.Vector3, lift = 1.2) => b.collectible(p.x, p.y + lift, p.z);
+
+  // 1. Sul tavolo, rocchetti fino ai piedi della torre.
+  b.spool(0, 0, 0, 3);
+  b.spool(0, -6.5, 1.2, 2);
+  b.collectible(0, 2.4, -6.5);
+  b.spool(2.5, -11.5, 2.2, 2);
+  b.collectible(2.5, 3.4, -11.5);
+
+  // 2. La prima bobina, su uno spillo piantato di sbieco nel bordo della torre: tira su fino in cima.
+  b.spool(3.5, -16.5, 9, 2.2);
+  b.bobbin(v(3.5, 11, -13.5), v(3.5, 8.4, -15.4));
+  b.collectible(3.5, 8.8, -13.5); // appena sotto il punto dove si resta appesi
+  b.checkpoint(4.9, 9, -17.2);
+  b.collectible(2.4, 10.2, -17.2);
+
+  // 3. Il primo giro di metro, attorno ai fianchi fino alla schiena. Uno spillo dritto sul bordo di fuori.
+  b.tapeSpiral(M.x, M.z, tapeA.a0, tapeA.a1, tapeA.y0, tapeA.y1, M.tapeWidth);
+  for (const a of [0.8, 1.45, 2.6]) coin(onTape(tapeA, a));
+  const pinA = onTape(tapeA, 2.05, 0.75);
+  b.uprightPin(pinA.x, pinA.y, pinA.z);
+  const endA = onTape(tapeA, tapeA.a1 - 0.25);
+  b.checkpoint(endA.x, endA.y, endA.z);
+
+  // 4. La seconda bobina, piantata nella schiena: tira su fino al secondo giro di metro.
+  const b2 = Math.PI + 0.9;
+  b.bobbin(aroundMannequin(b2, 7, 22.5), aroundMannequin(b2, 4, 22.5));
+  coin(aroundMannequin(b2, 7, 20.3), 0);
+
+  // 5. Il secondo giro, sul petto, dalla schiena al davanti. Due spilli dritti, uno per lato.
+  b.tapeSpiral(M.x, M.z, tapeB.a0, tapeB.a1, tapeB.y0, tapeB.y1, M.tapeWidth);
+  for (const a of [tapeB.a0 + 0.25, 5.15, 5.8, 6.4]) coin(onTape(tapeB, a));
+  const pinB1 = onTape(tapeB, 4.85, -0.75);
+  const pinB2 = onTape(tapeB, 5.47, 0.75);
+  b.uprightPin(pinB1.x, pinB1.y, pinB1.z);
+  b.uprightPin(pinB2.x, pinB2.y, pinB2.z);
+  const endB = onTape(tapeB, tapeB.a1 - 0.2);
+  b.checkpoint(endB.x, endB.y, endB.z);
+
+  // 6. La terza bobina, su uno spillo piantato di sbieco nella spalla destra.
+  const b3 = 0.75;
+  b.bobbin(aroundMannequin(b3, 7.5, 30), aroundMannequin(b3, 4.8, 27.9));
+
+  // 7. Le spalle: mezzo giro attorno al collo, tra gli spilli, fino alla parte opposta.
+  const shoulder = (r: number) => TABLE_Y + (r >= 3.4 ? 36.7 - ((r - 3.4) / 2) * 0.5 : 36.7 + ((3.4 - r) / 1.3) * 0.2);
+  b.checkpoint(...aroundMannequin(b3, 4.2, shoulder(4.2)).toArray());
+  for (const [a, r] of [[1.55, 3.2], [2.55, 4.7]] as const) {
+    const p = aroundMannequin(a, r, shoulder(r));
+    b.uprightPin(p.x, p.y, p.z);
+  }
+  for (const [a, r] of [[1.55, 4.75], [2.55, 3.0], [3.2, 3.9]] as const) coin(aroundMannequin(a, r, shoulder(r)));
+  // Il bottone d'oro: sulla spalla sinistra, dalla parte opposta a dove porta la strada.
+  b.secret(...aroundMannequin(-0.9, 4.1, shoulder(4.1) + 1).toArray());
+
+  // 8. L'ultima bobina, piantata nel pomolo, e il ditale d'oro in cima.
+  const b4 = b3 + Math.PI;
+  b.bobbin(aroundMannequin(b4, 3.4, MANNEQUIN_TOP + 1), aroundMannequin(b4, 0.6, MANNEQUIN_TOP - 0.2));
+  b.goal(M.x, MANNEQUIN_TOP, M.z);
+}
+
 export interface LevelDef {
   name: string;
   /** Una riga per la scheda del livello nel menu. */
   blurb: string;
-  /** Secondi per oro, argento e bronzo (il bot ci mette 39, 58, 42 e 35 s). */
+  /** Secondi per oro, argento e bronzo (il bot ci mette 39, 58, 42, 35 e 28,5 s). */
   medals: MedalTimes;
   build(b: Builder): void;
 }
@@ -350,6 +454,7 @@ export const LEVELS: LevelDef[] = [
   { name: 'La macchina da cucire', blurb: "L'ago, la stoffa e il bottone-ascensore", medals: [75, 95, 150], build: macchina },
   { name: "L'asse da stiro", blurb: 'Il ferro caldo, il vapore e le mollette', medals: [55, 70, 105], build: stiro },
   { name: 'La scatola da cucito', blurb: 'Scomparti, gomitoli e bottoni sospesi', medals: [46, 58, 88], build: scatola },
+  { name: 'Il manichino', blurb: 'Bobine che riavvolgono e un metro a spirale', medals: [37, 47, 71], build: manichino },
 ];
 
 export function buildLevel(index: number, R: Rapier, world: RAPIER.World, scene: THREE.Scene, props: Props): Level {

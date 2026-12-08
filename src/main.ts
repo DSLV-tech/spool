@@ -39,6 +39,9 @@ const FIXED_DT = 1 / 60;
 const THREAD_RANGE = 10;
 const SWING_PUSH = 9;
 const RELEASE_BOOST = 6;
+/** Bobine che riavvolgono: metri di filo al secondo e lunghezza a cui ci si ferma, appesi sotto la bobina. */
+const REEL_SPEED = 7;
+const REEL_MIN = 1.6;
 /** Distanza dal centro di Spool entro cui un bottone si raccoglie: generosa, come nei platform. */
 const PICKUP_RADIUS = 1.4;
 /** Distanza orizzontale da un ago entro cui si viene punti (ago + corpo di Spool). */
@@ -382,7 +385,8 @@ async function main(): Promise<void> {
     if (swing && (jumpPressed || threadPressed)) {
       move = { ...restState(), vx: swing.vel.x, vy: swing.vel.y, vz: swing.vel.z };
       if (jumpPressed) {
-        move.vy = Math.max(move.vy, 0) + RELEASE_BOOST;
+        // Da una bobina si parte con un salto pieno: si è appesi fermi e bisogna salire sul pezzo accanto.
+        move.vy = Math.max(move.vy, 0) + (swing.anchor.reel ? DEFAULT_MOVE.jumpSpeed : RELEASE_BOOST);
         move.rising = true;
       }
       swing = null;
@@ -396,6 +400,9 @@ async function main(): Promise<void> {
     }
 
     if (swing) {
+      // La bobina riavvolge: il filo si accorcia e il pendolo tira Spool verso l'alto.
+      const reel = swing.anchor.reel !== null;
+      if (reel) swing.length = Math.max(REEL_MIN, swing.length - REEL_SPEED * dt);
       const push = { x: dir.x * SWING_PUSH, y: 0, z: dir.z * SWING_PUSH };
       const next = swingStep(pos, swing.vel, swing.anchor.pos, swing.length, DEFAULT_MOVE.gravity, push, dt);
       desired = new THREE.Vector3(next.pos.x - pos.x, next.pos.y - pos.y, next.pos.z - pos.z);
@@ -404,6 +411,11 @@ async function main(): Promise<void> {
       // Se qualcosa ci ha fermato, la velocità del pendolo si adegua all'urto.
       const blocked = Math.hypot(moved.x - desired.x, moved.y - desired.y, moved.z - desired.z) > 0.01;
       swing.vel = blocked ? { x: moved.x / dt, y: moved.y / dt, z: moved.z / dt } : next.vel;
+      // Avvolto del tutto, si smette presto di dondolare: da lì si deve poter prendere la mira.
+      if (reel && swing.length <= REEL_MIN) {
+        const k = 1 - 3 * dt;
+        swing.vel = { x: swing.vel.x * k, y: swing.vel.y * k, z: swing.vel.z * k };
+      }
       pos.add(moved);
       grounded = controller.computedGrounded();
     } else {
@@ -534,6 +546,7 @@ async function main(): Promise<void> {
     }
 
     const near = swing ? null : nearestAnchor(pos, level.anchors, THREAD_RANGE);
+    if (swing?.anchor.reel && swing.length > REEL_MIN) swing.anchor.reel.rotation.y += dt * 14;
     for (const a of level.anchors) {
       const show = a === near && a.pos.y > pos.y;
       const mat = a.ring.material as THREE.MeshBasicMaterial;
@@ -719,6 +732,7 @@ async function main(): Promise<void> {
         total,
         falls,
         swinging: swing !== null,
+        rope: swing ? swing.length : null,
         cameraYaw: follow.yaw,
         dropShadow: dropShadow.visible ? [dropShadow.position.y, dropShadow.scale.x] : null,
         elapsed,

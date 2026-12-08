@@ -167,3 +167,14 @@ non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di dis
 - [x] Livelli bloccati nel menu: il bottone cucito prende il posto del numero, nell'angolo; prima stava al centro sopra
       il numero (due tondi rossi sovrapposti) e copriva quasi tutta l'illustrazione, che ora si vede in grigio
 - [ ] Provare a mano il livello 4 e ritarare le medaglie
+- [x] Quinto livello, "Il manichino": si sale in verticale attorno a un manichino da sarta (modello in Blender,
+      `manichino` in `build_props.py`). Meccanica nuova, le bobine che riavvolgono (`Builder.bobbin`): preso il
+      filo, si accorcia di 7 m/s fino a 1,6 e tira su Spool; appesi si smette presto di dondolare e il salto da lì
+      è pieno (12, non la spinta di 6 del pendolo). Metro avvolto a spirale in due giri (`Builder.tapeSpiral`),
+      spilli dritti sul metro e sulle spalle, ditale d'oro sul pomolo. Bot 28,5 s, 15 bottoni, medaglie 37 / 47 / 71.
+      Bottone d'oro sulla spalla sinistra: filo rosa (sesto colore). Musica in mi.
+- [ ] Menu a cinque cartellini: da 1280×720 in su entra tutto, a 360×600 la schermata scorre (686 su 600).
+      Con il sesto livello conviene ripensarlo (due colonne o cartellini più bassi negli schermi corti)
+- [ ] Illustrazione del livello 5 (`src/img/livello-5.webp`): per ora la scheda ripiega sul colore
+- [ ] Provare a mano il livello 5: il bot ci mette poco (28,5 s), forse va allungato
+- [ ] Sesto livello, il finale: combina le meccaniche dei primi cinque e chiude il gioco con una schermata sua

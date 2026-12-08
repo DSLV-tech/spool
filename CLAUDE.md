@@ -6,7 +6,7 @@ da solo all'apertura della cartella. Lingua del progetto: **italiano** (codice, 
 ## Cos'è
 
 Platform 3D nel browser, tema originale. Spool, un rocchetto di filo vivente, cerca il ditale d'oro
-in una sartoria gigante. Quattro livelli, ognuno sbloccato dal precedente:
+in una sartoria gigante. Cinque livelli (il sesto, finale, è da fare), ognuno sbloccato dal precedente:
 Il gioco si chiamava "Rocchetto": la cartella e le chiavi del salvataggio tengono il vecchio nome.
 
 | # | Nome | Meccaniche |
@@ -15,6 +15,7 @@ Il gioco si chiamava "Rocchetto": la cartella e le chiavi del salvataggio tengon
 | 2 | La macchina da cucire | metro girevole, bordo del basamento, stoffa che scorre contro, ago che punge a colpi, bottone-ascensore, spilli piantati, ditali a gradini |
 | 3 | L'asse da stiro | cesto di gomitoli (sfere), spugna che rilancia, ferro caldo che va e viene (sopra si viaggia, davanti scotta), colonna di vapore, filo del bucato con mollette, staffetta di due ferri in fase opposta |
 | 4 | La scatola da cucito | si cammina sulle pareti della scatola (`Builder.sewingBox`); negli scomparti un gomitolo enorme, il metro girevole, uno spillo per il filo, la spugna sul fondo; fuori, tre bottoni mobili (di lato, su e giù, avanti e indietro) e una scala di ditali |
+| 5 | Il manichino | si sale in verticale: bobine che riavvolgono il filo (`Builder.bobbin`, aggancio con `reel`: tirano su Spool, da lì si salta con un salto pieno), metro avvolto a spirale (`Builder.tapeSpiral`), spilli dritti sulle spalle, ditale d'oro sul pomolo |
 
 L'immagine di concept (fatta con Gemini) è `docs/concept-v1.png`; lo stack è descritto in `docs/STACK.md`
 (se mancano, erano accanto alla cartella del progetto nella sessione originale).
@@ -28,7 +29,7 @@ L'immagine di concept (fatta con Gemini) è `docs/concept-v1.png`; lo stack è d
 npm install
 npm run dev          # Vite su http://localhost:5173 (nella sessione originale: porta 5179)
 npm test             # Vitest: logica pura (movimento, pendolo, vapore, scia, salvataggio, impostazioni, risoluzione, ascensore, unione degli oggetti, levetta, spinta fuori dai pezzi mobili, fantasma, medaglie, musica, bottoni d'oro) — 50 test
-npm run test:e2e     # Playwright: il bot gioca i 4 livelli in fila — webServer su porta 5180
+npm run test:e2e     # Playwright: il bot gioca i 5 livelli in fila — webServer su porta 5180
 npm run build        # tsc --noEmit + vite build in dist/
 npm run models       # Blender headless: rigenera public/models/props.glb e i render in blender/renders/
 ```
@@ -37,7 +38,7 @@ Online su https://dslv-tech.github.io/spool/ (repository `DSLV-tech/spool`): `.g
 build e pubblica a ogni push su `main`.
 
 Stato alla consegna: unit test, e2e e build passano. Il bot finisce tutti i livelli con tutti i bottoni e
-0 cadute (livello 1: 23/23 in 39 s; livello 2: 21/21 in 58 s; livello 3: 23/23 in 42 s; livello 4: 16/16 in 35 s).
+0 cadute (livello 1: 23/23 in 39 s; livello 2: 21/21 in 58 s; livello 3: 23/23 in 42 s; livello 4: 16/16 in 35 s; livello 5: 15/15 in 28,5 s).
 Provato anche a mano.
 
 ## Vincoli decisi dall'utente
@@ -59,7 +60,7 @@ Provato anche a mano.
 - `src/level.ts` — tipi del livello e `Builder` con i mattoni (rocchetti, bottoni, metri, ditali, stoffe,
   aghi, gomitoli, cesto, spugna, asse, ferro, caldaia, filo del bucato, mollette…), `updateLevel`,
   `groundCarry`, `isMovingGround`, `touchesNeedle`, `touchesIron`, `steamAt`.
-- `src/levels.ts` — la disposizione dei quattro livelli (`LEVELS`). Coordinate: tavolo a `TABLE_Y = -8`, sotto
+- `src/levels.ts` — la disposizione dei cinque livelli (`LEVELS`). Coordinate: tavolo a `TABLE_Y = -8`, sotto
   `killY` si cade. Livelli 1, 3 e 4 vanno verso −z (yaw 0), il 2 verso +x.
 - `src/logic/` — funzioni pure testate: `movement.ts` (camminata, salto variabile, coyote, buffer),
   `swing.ts` (pendolo del filo), `steam.ts` (spinta del vapore), `save.ts` (record per livello e livelli
@@ -81,7 +82,7 @@ Provato anche a mano.
   conto dei bottoni. Si salvano appena presi (`recordSecret`, campo `secret` del record); ognuno sblocca un
   colore del filo (`THREAD_COLORS`, `unlockedColors`). Dove stanno: L1 dietro la partenza, L2 sulla punta del
   metro girevole quando gira verso −z, L3 sul bordo +x in cima alla colonna di vapore, L4 su un rocchetto fuori dal fianco sinistro della scatola
-  (ci si arriva camminando sul fianco). Provati a mano con
+  (ci si arriva camminando sul fianco), L5 sulla spalla sinistra del manichino (dalle spalle si gira dall'altra parte). Provati a mano con
   `drive`/`press`: se cambi quei punti del livello, riprovali.
 - `src/logic/music.ts` + `Sfx.playMusic` — musica generata: per livello tonalità, tempo e giro di accordi,
   arpeggio, basso e una melodia con seme fisso. Note programmate in anticipo sul clock dell'audio.
@@ -126,7 +127,8 @@ Provato anche a mano.
 - `blender/compress.mjs` — comprime il GLB con meshopt dopo l'export (parte di `npm run models`) e controlla
   che ingombri e UV non cambino. Per la quantizzazione `Props.get()` restituisce un gruppo con il nodo dentro:
   non azzerare la trasformazione del nodo.
-- `blender/build_props.py` — oggetti con nomi fissi (convenzioni nel docstring). `finish()` applica le
+- `blender/build_props.py` — oggetti con nomi fissi (convenzioni nel docstring). Il profilo del manichino è scritto
+  due volte, `MANICHINO_PROFILO` lì e `MANNEQUIN_PROFILE` in `src/level.ts` (collider e rampa del metro): vanno tenuti uguali. `finish()` applica le
   trasformazioni: l'origine di ogni oggetto è quella del mondo. Blender (x, y, z) → gioco (x, z, −y).
 
 ## Cose non ovvie (lette a caro prezzo)
@@ -152,8 +154,9 @@ Provato anche a mano.
 ## Bot di collaudo
 
 `src/dev/bot.ts` gioca un livello con i soli comandi del giocatore (direzione, corsa, salto, filo) a passi
-fissi. Un percorso per livello (`sartoria`, `macchina`, `stiro`, `scatola`); tappe `walk`, `jump`, `wait`, `swing`,
-`land`. Nella console del browser con `npm run dev`: `__spool.bot(0)` … `bot(3)`. Restituisce
+fissi. Un percorso per livello (`sartoria`, `macchina`, `stiro`, `scatola`, `manichino`); tappe `walk` (con `keep` non si
+ferma: tappe in fila lungo una curva), `jump`, `wait`, `swing`, `reel` (bobina), `land`. Nella console del browser con
+`npm run dev`: `__spool.bot(0)` … `bot(4)`. Restituisce
 esito, tempo, bottoni, cadute, tappa fallita, bottoni mancanti e un diario delle tappe (per le oscillazioni
 anche il punto più basso, utile per piazzare i bottoni). Altri hook: `state()`, `start(livello)`,
 `teleport(x, y, z)`, `step(n)`, `drive(...)`, `press('jump' | 'thread')`; per le misure `scene()` e `renderer`.

@@ -470,6 +470,7 @@ h1.logo img {
 .cartellino-livello.livello-2 { --spillo: var(--oro); }
 .cartellino-livello.livello-3 { --spillo: #3f6f8c; }
 .cartellino-livello.livello-4 { --spillo: #8a4fc9; }
+.cartellino-livello.livello-5 { --spillo: #e0679a; }
 
 .scheda-livello {
   position: relative;
@@ -634,6 +635,7 @@ h1.logo img {
 .livello-2 .scheda-arte { background-color: #3d5c6e; }
 .livello-3 .scheda-arte { background-color: #8a6aa8; }
 .livello-4 .scheda-arte { background-color: #a0603a; }
+.livello-5 .scheda-arte { background-color: #b5475f; }
 .scheda-arte:not([style]) {
   background-image:
     repeating-linear-gradient(45deg, rgb(255 255 255 / 0.12) 0 2px, transparent 2px 7px),
@@ -716,6 +718,7 @@ h1.logo img {
 .pausa-arte.livello-2 { background-color: #3d5c6e; }
 .pausa-arte.livello-3 { background-color: #8a6aa8; }
 .pausa-arte.livello-4 { background-color: #a0603a; }
+.pausa-arte.livello-5 { background-color: #b5475f; }
 .pausa-titoli { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .pausa-occhiello {
   margin: 0;

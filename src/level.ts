@@ -67,6 +67,11 @@ export interface Anchor {
   pos: THREE.Vector3;
   head: THREE.MeshStandardMaterial;
   ring: THREE.Mesh;
+  /**
+   * La bobina di un aggancio che riavvolge (`Builder.bobbin`): appena preso, il filo si accorcia e tira su Spool.
+   * Gira mentre avvolge. Nullo per gli agganci a pendolo.
+   */
+  reel: THREE.Object3D | null;
 }
 
 /** Piattaforma che gira attorno a un perno verticale e porta con sé chi ci sta sopra. */
@@ -164,6 +169,33 @@ export interface Level {
   /** Verso il sole (vettore unitario): la luce entra dalla finestra, davanti alla strada del livello. */
   sunDir: THREE.Vector3;
 }
+
+/**
+ * Profilo del busto del manichino: (raggio, quota sopra il tavolo). Copia di MANICHINO_PROFILO in
+ * blender/build_props.py, che lo disegna: se cambi l'uno, cambia l'altro.
+ */
+export const MANNEQUIN_PROFILE: ReadonlyArray<readonly [number, number]> = [
+  [0, 15.6], [5.2, 16], [6.8, 17.3], [7.4, 19.5], [7, 22], [5.8, 25], [5.4, 27], [6, 29.5],
+  [7, 32], [7.1, 33.8], [6.6, 35.3], [5.4, 36.2], [3.4, 36.7], [2.1, 36.9], [0, 37],
+];
+/** Collo e pomolo del manichino (quote sopra il tavolo), come in `manichino()` di build_props.py. */
+const MANNEQUIN_NECK = { r: 2, bottom: 36.5, top: 40.5 };
+const MANNEQUIN_KNOB = { r: 2.6, bottom: 40.5, top: 41.6 };
+/** La cima del pomolo, in quota del gioco: ci sta il ditale d'oro. */
+export const MANNEQUIN_TOP = TABLE_Y + MANNEQUIN_KNOB.top;
+
+/** Raggio del busto alla quota `h` sopra il tavolo (0 fuori dal busto). */
+export function mannequinRadius(h: number): number {
+  const p = MANNEQUIN_PROFILE;
+  for (let i = 0; i < p.length - 1; i++) {
+    const [r0, h0] = p[i]!;
+    const [r1, h1] = p[i + 1]!;
+    if (h >= h0 && h <= h1) return h1 === h0 ? Math.max(r0, r1) : r0 + ((r1 - r0) * (h - h0)) / (h1 - h0);
+  }
+  return 0;
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
 
 const THREAD_COLORS = ['#c8372d', '#2f6f8f', '#e0a82e', '#5d8f4e', '#8a4f9e', '#e07a5f', '#3d5a80'];
 const BUTTON_COLORS = ['#e07a5f', '#3d85c6', '#f2cc8f', '#81b29a', '#c8372d', '#8a4f9e'];
@@ -263,6 +295,7 @@ export class Builder {
       ...(l.coins ? [l.coins.mesh] : []),
       ...(l.secret ? [l.secret.mesh] : []),
       ...l.anchors.map((a) => a.ring),
+      ...l.anchors.flatMap((a) => (a.reel ? [a.reel] : [])),
       ...l.steams.flatMap((s) => s.puffs),
       l.goal.mesh,
     ]);
@@ -440,14 +473,186 @@ export class Builder {
       head = restyle(peg, 'legno', (m) => m.color.set('#ffd9a0'));
       g.add(peg);
     }
+    g.position.copy(pos);
+    this.add(g);
+    const ring = this.anchorRing(pos);
+    this.level.anchors.push({ pos: pos.clone(), head, ring, reel: null });
+  }
+
+  /** Il cerchio che segnala l'aggancio più vicino: si accende e guarda la camera (vedi `main.ts`). */
+  private anchorRing(pos: THREE.Vector3): THREE.Mesh {
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(0.95, 0.06, 8, 40),
       new THREE.MeshBasicMaterial({ color: '#fff4e3', transparent: true, opacity: 0 }),
     );
-    g.add(ring);
-    g.position.copy(pos);
-    this.add(g);
-    this.level.anchors.push({ pos: pos.clone(), head, ring });
+    ring.position.copy(pos);
+    this.add(ring);
+    return ring;
+  }
+
+  /**
+   * Bobina infilata su uno spillo piantato in `from` (dentro un oggetto) che sporge fino a `pos` e oltre.
+   * È un aggancio che riavvolge: chi ci lancia il filo viene tirato su fino a restarle appeso sotto, e da lì
+   * salta via con un salto pieno.
+   */
+  bobbin(pos: THREE.Vector3, from: THREE.Vector3): void {
+    const dir = pos.clone().sub(from);
+    const length = dir.length() + 1.2;
+    dir.normalize();
+    const pin = this.pin('#e0a82e', length);
+    pin.position.copy(from);
+    pin.quaternion.setFromUnitVectors(UP, dir);
+    const head = restyle(pin, 'testa', (m) => m.color.set('#e0a82e'));
+    this.add(pin);
+    // La bobina gira attorno allo spillo: il gruppo esterno la allinea, quello interno gira.
+    const reel = new THREE.Group();
+    reel.add(this.spoolMesh(0, -0.6, 0, 0.75, 1.2, this.nextThread()));
+    const holder = new THREE.Group();
+    holder.position.copy(pos);
+    holder.quaternion.setFromUnitVectors(UP, dir);
+    holder.add(reel);
+    this.add(holder);
+    const ring = this.anchorRing(pos);
+    this.level.anchors.push({ pos: pos.clone(), head, ring, reel });
+  }
+
+  /**
+   * Il manichino da sarta con la base sul tavolo in (`x`, `z`). Il collider del busto segue il suo profilo:
+   * due involucri convessi (fianchi e petto, dove il profilo è convesso) e fette di cilindro in vita.
+   */
+  mannequin(x: number, z: number): void {
+    const mesh = this.props.get('manichino');
+    restyle(mesh, 'tessuto', (m) => m.color.set('#e6d3b3'));
+    mesh.position.set(x, TABLE_Y, z);
+    this.add(mesh);
+    const ring = (h: number, r: number, out: number[]) => {
+      const n = r > 0 ? 32 : 1;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        out.push(x + Math.cos(a) * r, TABLE_Y + h, z + Math.sin(a) * r);
+      }
+    };
+    const hull = (h0: number, h1: number) => {
+      const points: number[] = [];
+      ring(h0, mannequinRadius(h0), points);
+      for (const [r, h] of MANNEQUIN_PROFILE) if (h > h0 && h < h1) ring(h, r, points);
+      ring(h1, mannequinRadius(h1), points);
+      const desc = this.R.ColliderDesc.convexHull(new Float32Array(points));
+      if (!desc) throw new Error('Involucro del manichino non valido');
+      this.world.createCollider(desc);
+    };
+    hull(15.6, 25);
+    // In vita il profilo rientra (non è convesso): fette alte mezza unità, larghe quanto il punto più largo.
+    for (let h = 25; h < 29.5; h += 0.5) {
+      const r = Math.max(mannequinRadius(h), mannequinRadius(h + 0.5));
+      this.world.createCollider(this.R.ColliderDesc.cylinder(0.25, r).setTranslation(x, TABLE_Y + h + 0.25, z));
+    }
+    hull(29.5, 37);
+    for (const part of [MANNEQUIN_NECK, MANNEQUIN_KNOB, { r: 0.6, bottom: 0, top: 15.6 }]) {
+      const half = (part.top - part.bottom) / 2;
+      this.world.createCollider(this.R.ColliderDesc.cylinder(half, part.r).setTranslation(x, TABLE_Y + part.bottom + half, z));
+    }
+  }
+
+  /**
+   * Il metro avvolto attorno al manichino (centro in `cx`, `cz`): una rampa a spirale larga `width`, aderente
+   * al busto, dall'angolo `a0` alla quota `y0` fino all'angolo `a1` alla quota `y1`. L'angolo è misurato
+   * attorno alla verticale: 0 guarda verso +z, π/2 verso +x.
+   */
+  tapeSpiral(cx: number, cz: number, a0: number, a1: number, y0: number, y1: number, width = 2.4): void {
+    const turns = Math.abs(a1 - a0);
+    const n = Math.max(4, Math.ceil(turns / 0.08));
+    const thick = 0.1;
+    const rows: { a: number; y: number; inner: number }[] = [];
+    for (let i = 0; i <= n; i++) {
+      const f = i / n;
+      const y = y0 + (y1 - y0) * f;
+      // Un filo sopra il busto, alla quota dei piedi e di poco più su: il metro non entra nella tela.
+      const h = y - TABLE_Y;
+      const inner = Math.max(mannequinRadius(h), mannequinRadius(h + 0.3)) + 0.12;
+      rows.push({ a: a0 + (a1 - a0) * f, y, inner });
+    }
+    const at = (a: number, r: number, y: number) => new THREE.Vector3(cx + Math.sin(a) * r, y, cz + Math.cos(a) * r);
+
+    // Grafica: un nastro con la faccia di sopra stampata (texture del metro) e i bordi gialli.
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const top: number[] = [];
+    const sides: number[] = [];
+    let s = 0;
+    rows.forEach((row, i) => {
+      if (i > 0) {
+        const prev = rows[i - 1]!;
+        s += at(row.a, row.inner + width / 2, row.y).distanceTo(at(prev.a, prev.inner + width / 2, prev.y));
+      }
+      for (const [r, y, v] of [
+        [row.inner, row.y, 0],
+        [row.inner + width, row.y, 1],
+        [row.inner, row.y - thick, 0],
+        [row.inner + width, row.y - thick, 1],
+      ] as const) {
+        const p = at(row.a, r, y);
+        positions.push(p.x, p.y, p.z);
+        uvs.push(s / 6, v);
+      }
+    });
+    const quad = (list: number[], a: number, b: number, c: number, d: number) => list.push(a, b, c, a, c, d);
+    // Il verso delle facce dipende dal senso di giro: si sceglie quello che le fa guardare in su.
+    const up = a1 < a0;
+    for (let i = 0; i < n; i++) {
+      const [p, q] = [i * 4, (i + 1) * 4];
+      if (up) {
+        quad(top, p, q, q + 1, p + 1);
+        quad(sides, p + 2, p + 3, q + 3, q + 2);
+        quad(sides, p + 1, q + 1, q + 3, p + 3);
+        quad(sides, p, p + 2, q + 2, q);
+      } else {
+        quad(top, p, p + 1, q + 1, q);
+        quad(sides, p + 2, q + 2, q + 3, p + 3);
+        quad(sides, p + 1, p + 3, q + 3, q + 1);
+        quad(sides, p, q, q + 2, p + 2);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex([...top, ...sides]);
+    geo.addGroup(0, top.length, 0);
+    geo.addGroup(top.length, sides.length, 1);
+    // Vertici separati per faccia: la faccia di sopra non prende la sfumatura dei bordi.
+    const flat = geo.toNonIndexed();
+    flat.computeVertexNormals();
+    const tex = rulerTexture().clone();
+    tex.needsUpdate = true;
+    const mesh = new THREE.Mesh(flat, [
+      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 }),
+      new THREE.MeshStandardMaterial({ color: '#d9b53a', roughness: 0.5, side: THREE.DoubleSide }),
+    ]);
+    this.add(mesh);
+
+    // Collider: una lastra per tratto, inclinata come la rampa, un poco più lunga per non lasciare fessure.
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    for (let i = 0; i < n; i++) {
+      const a = rows[i]!;
+      const b = rows[i + 1]!;
+      const pa = at(a.a, a.inner + width / 2, a.y);
+      const pb = at(b.a, b.inner + width / 2, b.y);
+      const along = pb.clone().sub(pa);
+      const len = along.length();
+      along.normalize();
+      const mid = (a.a + b.a) / 2;
+      const out = new THREE.Vector3(Math.sin(mid), 0, Math.cos(mid));
+      out.addScaledVector(along, -out.dot(along)).normalize();
+      const upAxis = new THREE.Vector3().crossVectors(out, along);
+      q.setFromRotationMatrix(m.makeBasis(along, upAxis, out));
+      const c = pa.clone().add(pb).multiplyScalar(0.5).addScaledVector(upAxis, -thick / 2);
+      this.world.createCollider(
+        this.R.ColliderDesc.cuboid(len / 2 + 0.06, thick / 2, width / 2)
+          .setTranslation(c.x, c.y, c.z)
+          .setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }),
+      );
+    }
   }
 
   /** Nastro di raso teso in alto: tiene gli spilli d'aggancio. */

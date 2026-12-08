@@ -14,7 +14,7 @@ async function playLevel(page: Page, level: number): Promise<void> {
   await expect(page.getByRole('heading', { name: "Ditale d'oro!" })).toBeVisible();
 }
 
-test('il bot finisce i quattro livelli, e ognuno sblocca il successivo', async ({ page }) => {
+test('il bot finisce i cinque livelli, e ognuno sblocca il successivo', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
@@ -27,9 +27,10 @@ test('il bot finisce i quattro livelli, e ognuno sblocca il successivo', async (
   const second = page.getByRole('button', { name: /La macchina da cucire/ });
   const third = page.getByRole('button', { name: /L'asse da stiro/ });
   const fourth = page.getByRole('button', { name: /La scatola da cucito/ });
+  const fifth = page.getByRole('button', { name: /Il manichino/ });
   await expect(first).toBeEnabled({ timeout: 30_000 });
   // Partita nuova: dal secondo livello in poi sono bloccati.
-  for (const level of [second, third, fourth]) await expect(level).toBeDisabled();
+  for (const level of [second, third, fourth, fifth]) await expect(level).toBeDisabled();
   await page.waitForFunction(() => (window as DevWindow).__spool !== undefined);
 
   await playLevel(page, 0);
@@ -42,10 +43,13 @@ test('il bot finisce i quattro livelli, e ognuno sblocca il successivo', async (
   await expect(page.getByRole('button', { name: 'Livello successivo' })).toBeVisible();
 
   await playLevel(page, 3);
+  await expect(page.getByRole('button', { name: 'Livello successivo' })).toBeVisible();
+
+  await playLevel(page, 4);
   // Era l'ultimo livello: niente "Livello successivo". Dal menu, tutti i livelli hanno un record.
   await expect(page.getByRole('button', { name: 'Livello successivo' })).toBeHidden();
   await page.locator('#vittoria').getByRole('button', { name: 'Livelli' }).click();
-  for (const level of [first, second, third, fourth]) {
+  for (const level of [first, second, third, fourth, fifth]) {
     await expect(level).toBeEnabled();
     await expect(level).toContainText('Record');
   }
