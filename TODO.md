@@ -94,7 +94,10 @@ non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di dis
       (CDP) su 390×844: camminata, corsa (9 m/s al bordo), salto con levetta tenuta, camera, filo, pausa.
       **Mai provato su un telefono vero.**
 - [x] Inquadratura in verticale: il campo visivo si allarga finché si vedono almeno 62° in orizzontale (max 90°)
-- [ ] Ancora da ridurre, se serve: i bottoni da raccogliere (uno per disegno, più l'ombra) e la passata delle ombre
+- [x] Bottoni da raccogliere in un solo `InstancedMesh` per livello (`Level.coins`, `poseCoins`): i presi vanno a
+      scala zero. Chiamate per frame misurate in Chrome (tutte le passate, ombre comprese): livello 1 da 202 a 164,
+      2 da 179 a 151, 3 da 247 a 214, 4 da 184 a 156. Tempi del bot invariati.
+- [ ] Ancora da ridurre, se serve: la passata delle ombre
 
 ## Gioco
 

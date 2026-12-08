@@ -92,9 +92,11 @@ Stato alla consegna: unit test, e2e e build passano. Il bot finisce tutti i live
   (Q, LB o clic dello stick destro, ◉ al tocco). Interruttore `autoCamera` nelle impostazioni.
 - `src/logic/resolution.ts` — risoluzione dinamica: sceglie il pixel ratio dalla durata media dei frame
   (in `main.ts` riceve la durata grezza, non il `dt` limitato a 0,1 s, per riconoscere gli intoppi).
-- `src/merge.ts` — a livello costruito (`Builder.mergeStatic`, chiamato da `buildLevel`) unisce gli oggetti fermi
+- `src/merge.ts` — a livello costruito (`Builder.mergeStatic`, dentro `Builder.finish`) unisce gli oggetti fermi
   con materiali uguali: da 300–400 a 150–190 chiamate di disegno. **Un pezzo nuovo che si muove o cambia colore
   va aggiunto agli elenchi di `mergeStatic`** (o a quelli del livello che già legge), altrimenti resta fermo.
+  `Builder.finish` (chiamato da `buildLevel`) crea prima i bottoni da raccogliere, tutti in un `InstancedMesh`
+  (`Level.coins`; `poseCoins` li fa girare e mette a scala zero quelli presi), poi unisce gli oggetti fermi.
 - `src/touch.ts` — comandi per il tocco (markup in `index.html`, `#tocco`): scrivono in `Input` come tastiera e
   gamepad. La classe `modo-tocco` sul documento sceglie comandi e guida; col tocco niente pointer lock.
   Conti in `src/logic/touch.ts` (levetta, campo visivo in verticale).

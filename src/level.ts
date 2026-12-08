@@ -40,10 +40,20 @@ export interface Mover {
   delta: THREE.Vector3;
 }
 
+/** Un bottone da raccogliere: tutti quelli del livello si disegnano insieme (`Level.coins`). */
 export interface Collectible {
-  mesh: THREE.Object3D;
   pos: THREE.Vector3;
   taken: boolean;
+}
+
+export interface Secret extends Collectible {
+  mesh: THREE.Object3D;
+}
+
+/** I bottoni da raccogliere in un solo disegno: `local` è la forma di uno (girato in piedi e scalato). */
+export interface Coins {
+  mesh: THREE.InstancedMesh;
+  local: THREE.Matrix4;
 }
 
 export interface Checkpoint {
@@ -143,7 +153,9 @@ export interface Level {
   irons: HotIron[];
   collectibles: Collectible[];
   /** Il bottone d'oro nascosto, fuori dalla strada: non conta per il totale, sblocca un colore del filo. */
-  secret: Collectible | null;
+  secret: Secret | null;
+  /** Nullo finché `Builder.finish` non li crea, o se il livello non ha bottoni. */
+  coins: Coins | null;
   checkpoints: Checkpoint[];
   anchors: Anchor[];
   goal: { pos: THREE.Vector3; mesh: THREE.Object3D };
@@ -159,6 +171,7 @@ const BUTTON_COLORS = ['#e07a5f', '#3d85c6', '#f2cc8f', '#81b29a', '#c8372d', '#
 export class Builder {
   readonly level: Level;
   private colorIndex = 0;
+  private readonly coinColors: string[] = [];
 
   constructor(
     private readonly R: Rapier,
@@ -178,6 +191,7 @@ export class Builder {
       irons: [],
       collectibles: [],
       secret: null,
+      coins: null,
       checkpoints: [],
       anchors: [],
       goal: { pos: new THREE.Vector3(), mesh: new THREE.Group() },
@@ -198,12 +212,47 @@ export class Builder {
     this.scene.add(mesh);
   }
 
+  /** Da chiamare a livello costruito: crea i bottoni da raccogliere e unisce gli oggetti fermi. */
+  finish(): void {
+    this.buildCoins();
+    this.mergeStatic();
+  }
+
+  /** Un solo `InstancedMesh` per tutti i bottoni da raccogliere: da ~20 disegni (più le ombre) a uno. */
+  private buildCoins(): void {
+    const list = this.level.collectibles;
+    if (!list.length) return;
+    let source: THREE.Mesh | null = null;
+    this.props.get('bottone').traverse((o) => {
+      if (!source && o instanceof THREE.Mesh) source = o;
+    });
+    if (!source) throw new Error('Il modello "bottone" non ha una mesh');
+    const button: THREE.Mesh = source;
+    button.updateWorldMatrix(true, false);
+    // Raggio 0,38 e spessore 0,12 come gli altri bottoni (il modello è alto 0,31), girato in piedi.
+    const local = new THREE.Matrix4()
+      .makeRotationX(Math.PI / 2)
+      .multiply(new THREE.Matrix4().makeScale(0.38, 0.12 / 0.31, 0.38))
+      .multiply(button.matrixWorld);
+    const material = (button.material as THREE.MeshStandardMaterial).clone();
+    material.color.set('#ffffff');
+    const mesh = new THREE.InstancedMesh(button.geometry, material, list.length);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    const color = new THREE.Color();
+    this.coinColors.forEach((c, i) => mesh.setColorAt(i, color.set(c)));
+    // Si muovono di poco attorno al loro posto, ma il volume delle istanze non si ricalcola: niente esclusioni.
+    mesh.frustumCulled = false;
+    this.level.coins = { mesh, local };
+    poseCoins(this.level, 0);
+    this.add(mesh);
+  }
+
   /**
-   * Da chiamare a livello finito: unisce gli oggetti fermi per disegnarli con meno chiamate (`src/merge.ts`).
+   * Unisce gli oggetti fermi per disegnarli con meno chiamate (`src/merge.ts`).
    * Restano separati quelli che il gioco muove, gira, schiaccia, ricolora o fa scorrere: se si aggiunge un
    * pezzo animato fuori da questi elenchi del livello, va aggiunto qui.
    */
-  mergeStatic(): { before: number; after: number } {
+  private mergeStatic(): { before: number; after: number } {
     const l = this.level;
     const keep = new Set<THREE.Object3D>([
       ...l.movers.map((m) => m.mesh),
@@ -211,7 +260,7 @@ export class Builder {
       ...l.rotators.map((r) => r.mesh),
       ...l.needles.map((n) => n.mesh),
       ...l.bouncers.map((b) => b.mesh),
-      ...l.collectibles.map((c) => c.mesh),
+      ...(l.coins ? [l.coins.mesh] : []),
       ...(l.secret ? [l.secret.mesh] : []),
       ...l.anchors.map((a) => a.ring),
       ...l.steams.flatMap((s) => s.puffs),
@@ -796,14 +845,8 @@ export class Builder {
   }
 
   collectible(x: number, y: number, z: number): void {
-    const color = BUTTON_COLORS[this.level.collectibles.length % BUTTON_COLORS.length]!;
-    const mesh = this.buttonMesh(0.38, 0.12, color);
-    mesh.rotation.x = Math.PI / 2;
-    const holder = new THREE.Group();
-    holder.add(mesh);
-    holder.position.set(x, y, z);
-    this.add(holder);
-    this.level.collectibles.push({ mesh: holder, pos: holder.position.clone(), taken: false });
+    this.coinColors.push(BUTTON_COLORS[this.level.collectibles.length % BUTTON_COLORS.length]!);
+    this.level.collectibles.push({ pos: new THREE.Vector3(x, y, z), taken: false });
   }
 
   /** Il bottone d'oro nascosto del livello: più grande, d'oro e luminoso. */
@@ -1035,6 +1078,23 @@ export const swing =
     Math.sin(t * speed + phase);
 
 /** Fa avanzare tutto ciò che si muove nel livello al tempo `t` (passo `dt`). */
+const coinMatrix = new THREE.Matrix4();
+const coinTurn = new THREE.Matrix4();
+const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
+
+/** I bottoni da raccogliere girano e ondeggiano al tempo `t`; quelli presi spariscono (scala zero). */
+export function poseCoins(level: Level, t: number): void {
+  const coins = level.coins;
+  if (!coins) return;
+  level.collectibles.forEach((c, i) => {
+    if (c.taken) return coins.mesh.setMatrixAt(i, HIDDEN);
+    coinTurn.makeRotationY(t * 2.2).multiply(coins.local);
+    coinMatrix.makeTranslation(c.pos.x, c.pos.y + Math.sin(t * 2.5 + c.pos.z) * 0.12, c.pos.z).multiply(coinTurn);
+    coins.mesh.setMatrixAt(i, coinMatrix);
+  });
+  coins.mesh.instanceMatrix.needsUpdate = true;
+}
+
 export function updateLevel(level: Level, t: number, dt: number): void {
   for (const m of level.movers) {
     const next = m.base.clone().addScaledVector(m.axis, m.wave(t));

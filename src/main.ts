@@ -8,7 +8,7 @@ import { formatTime, Hud } from './hud';
 import type { BotApi } from './dev/bot';
 import { Input } from './input';
 import { Props } from './props';
-import { TABLE_Y, groundCarry, isMovingGround, pushOutOfMovers, steamAt, touchesIron, touchesNeedle, updateLevel, type Anchor, type Level } from './level';
+import { TABLE_Y, groundCarry, isMovingGround, poseCoins, pushOutOfMovers, steamAt, touchesIron, touchesNeedle, updateLevel, type Anchor, type Level, type Secret } from './level';
 import { buildLevel, LEVELS } from './levels';
 import { DEFAULT_MOVE, restState, stepMovement } from './logic/movement';
 import { readSave, recordFinish, recordOf, recordSecret, secretsFound, writeSave } from './logic/save';
@@ -219,10 +219,7 @@ async function main(): Promise<void> {
   function resetRun(): void {
     const level = stage.level;
     total = level.collectibles.length;
-    for (const c of level.collectibles) {
-      c.taken = false;
-      c.mesh.visible = true;
-    }
+    for (const c of level.collectibles) c.taken = false;
     if (level.secret) {
       level.secret.taken = false;
       level.secret.mesh.visible = true;
@@ -276,7 +273,7 @@ async function main(): Promise<void> {
   }
 
   /** Il bottone d'oro si salva subito, anche senza arrivare in fondo; il primo di ogni livello dà un colore. */
-  function takeSecret(secret: { mesh: THREE.Object3D; pos: THREE.Vector3; taken: boolean }): void {
+  function takeSecret(secret: Secret): void {
     secret.taken = true;
     secret.mesh.visible = false;
     sfx.secret();
@@ -463,7 +460,6 @@ async function main(): Promise<void> {
     for (const c of level.collectibles) {
       if (!c.taken && c.pos.distanceTo(pos) < PICKUP_RADIUS) {
         c.taken = true;
-        c.mesh.visible = false;
         taken++;
         hud.setButtons(taken, total);
         sfx.collect();
@@ -562,11 +558,7 @@ async function main(): Promise<void> {
             : null,
     );
 
-    for (const c of level.collectibles) {
-      if (c.taken) continue;
-      c.mesh.rotation.y = t * 2.2;
-      c.mesh.position.y = c.pos.y + Math.sin(t * 2.5 + c.pos.z) * 0.12;
-    }
+    poseCoins(level, t);
     if (level.secret && !level.secret.taken) {
       level.secret.mesh.rotation.y = t * 3;
       level.secret.mesh.position.y = level.secret.pos.y + Math.sin(t * 3) * 0.2;
