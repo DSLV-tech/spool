@@ -550,13 +550,14 @@ export class Builder {
     mesh.scale.setScalar(r);
     restyle(mesh, 'filo', (m) => {
       m.color.set('#ffffff');
-      m.map = threadTexture(color).clone();
-      m.map.repeat.set(2, Math.round(r * 3));
-      m.map.needsUpdate = true;
+      // Le fasce hanno già le UV per i fili (v da 0 a 0,25 attraverso la fascia): niente ripetizioni.
+      m.map = threadTexture(color);
     });
     const cy = topY - r;
     mesh.position.set(x, cy, z);
-    mesh.rotation.set(x * 0.7, z * 0.3, 0.4);
+    // Si gira solo attorno alla verticale: il capo del filo (verso +x nel modello) resta a terra, e va di
+    // lato, fuori dalla strada, verso il lato del cesto da cui il gomitolo sta.
+    mesh.rotation.set(0, (x > 0 ? 0 : Math.PI) + 0.5 * Math.sin(z), 0);
     this.add(mesh);
     this.world.createCollider(this.R.ColliderDesc.ball(r).setTranslation(x, cy, z));
   }

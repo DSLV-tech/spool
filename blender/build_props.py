@@ -19,7 +19,8 @@ Ogni oggetto ha un nome fisso che il gioco usa per trovarlo. Convenzioni (in coo
   - ferro        ferro da stiro a scala reale: lungo 6 (punta verso +X di Blender), largo 4.6, piastra e
                  scocca alte 1.75, manico dietro alto fino a 3.35. Origine al centro della piastra, in basso.
   - molletta     molletta da bucato lunga 1, origine in fondo, ganasce in alto.
-  - gomitolo     gomitolo di raggio 1, origine al centro; il filo usa il materiale "filo".
+  - gomitolo     gomitolo di raggio 1, origine al centro, capo del filo verso +x a quota -0,78;
+                 il filo usa il materiale "filo".
 I materiali hanno nomi che il gioco riconosce per applicare le sue texture (legno, filo, ditale, tessuto).
 """
 
@@ -510,18 +511,82 @@ def molletta():
 
 
 def gomitolo():
-    """Gomitolo di raggio 1: la sfera avvolta più tre giri di filo sopra, inclinati."""
-    ball = sphere(1.0, (0, 0, 0), M["filo"], 48, 24)
-    parts = [ball]
-    for rx, ry in ((0.5, 0.2), (-0.7, 0.9), (1.2, -0.6)):
-        bpy.ops.mesh.primitive_torus_add(major_radius=1.0, minor_radius=0.045, major_segments=64, minor_segments=8,
-                                         rotation=(rx, ry, 0))
-        loop = bpy.context.view_layer.objects.active
-        set_material(loop, M["filo"])
-        select(loop)
-        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-        parts.append(loop)
-    return finish(join(parts, "gomitolo"), "gomitolo", angle=60)
+    """
+    Gomitolo di raggio 1: un'anima sferica coperta da fasce di filo avvolte in direzioni diverse, una sopra
+    l'altra, più il capo del filo che scende e si appoggia a terra verso +x (a quota -0,78: i gomitoli del
+    gioco affondano un po' sotto il fondo del cesto). Nelle UV delle fasce u corre lungo la fascia e v la
+    attraversa da 0 a 0,25: le righe della texture del filo (orizzontali) diventano i fili paralleli.
+    """
+    import random
+    rng = random.Random(11)
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+
+    def quad(a, b, c, d, uvs):
+        f = bm.faces.new((a, b, c, d))
+        for loop, co in zip(f.loops, uvs):
+            loop[uv].uv = co
+
+    seg, rows = 48, 5
+    for k in range(14):
+        n = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))).normalized()
+        e1 = n.orthogonal().normalized()
+        e2 = n.cross(e1)
+        w = rng.uniform(0.2, 0.32)
+        base = 1.0 + 0.012 * k
+        grid = []
+        for i in range(seg + 1):
+            a = 2 * math.pi * i / seg
+            ring = []
+            for j in range(rows):
+                t = -w + 2 * w * j / (rows - 1)
+                d = (e1 * math.cos(a) + e2 * math.sin(a)) * math.cos(t) + n * math.sin(t)
+                bulge = 0.025 * (1 - (t / w) ** 2)
+                ring.append(bm.verts.new(d * (base + bulge)) if i < seg else None)
+            grid.append(ring)
+        grid[seg] = grid[0]  # la fascia si chiude: stessi vertici, UV diverse
+        for i in range(seg):
+            for j in range(rows - 1):
+                u0, u1 = 3 * i / seg, 3 * (i + 1) / seg
+                v0, v1 = 0.25 * j / (rows - 1), 0.25 * (j + 1) / (rows - 1)
+                quad(grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1],
+                     ((u0, v0), (u1, v0), (u1, v1), (u0, v1)))
+
+    # Il capo del filo: un tubo lungo una Catmull-Rom dal fianco del gomitolo fino a terra.
+    pts = [Vector(p) for p in ((0.7, -0.05, -0.55), (0.86, 0.0, -0.52), (1.02, 0.14, -0.7), (1.16, 0.3, -0.78),
+                               (1.6, 0.5, -0.78), (2.05, 0.38, -0.78), (2.3, 0.2, -0.78))]
+    def cr(p0, p1, p2, p3, t):
+        return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t
+                      + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t)
+    path = []
+    for i in range(1, len(pts) - 2):
+        for s in range(8):
+            path.append(cr(pts[i - 1], pts[i], pts[i + 1], pts[i + 2], s / 8))
+    path.append(pts[-2])
+    sides, radius = 6, 0.045
+    rings = []
+    for i, p in enumerate(path):
+        tan = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+        a1 = tan.orthogonal().normalized()
+        a2 = tan.cross(a1)
+        rings.append([bm.verts.new(p + (a1 * math.cos(2 * math.pi * k / sides) + a2 * math.sin(2 * math.pi * k / sides)) * radius)
+                      for k in range(sides)])
+    for i in range(len(rings) - 1):
+        for k in range(sides):
+            k1 = (k + 1) % sides
+            u0, u1 = i / 4, (i + 1) / 4
+            v0, v1 = 0.03 * k / sides, 0.03 * (k + 1) / sides
+            quad(rings[i][k], rings[i + 1][k], rings[i + 1][k1], rings[i][k1], ((u0, v0), (u1, v0), (u1, v1), (u0, v1)))
+
+    mesh = bpy.data.meshes.new("gomitolo_fasce")
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+    wraps = bpy.data.objects.new("gomitolo_fasce", mesh)
+    link(wraps)
+    set_material(wraps, M["filo"])
+    core = sphere(0.99, (0, 0, 0), M["filo"], 32, 16)
+    return finish(join([core, wraps], "gomitolo"), "gomitolo", angle=60)
 
 
 # ---------------------------------------------------------------- costruzione, export e render
