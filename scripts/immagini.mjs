@@ -78,6 +78,24 @@ above, a green sponge at the bottom of the last one; beyond the box, sewing butt
 staircase of silver thimbles up to a shining golden thimble. The open lid with a quilted pink lining lies beside it.
 Tiny Spool walking along the top of a wall. ${SPOOL} ${STILE}`,
   },
+  'livello-5': {
+    ratio: '4:3',
+    prompt: `Level preview illustration "the dress form": a tall tailor's dress form (mannequin) with a cream linen
+torso, a red seam line, a narrow neck topped by a round wooden knob, standing on a wooden pole with a tripod base,
+seen from a low angle as a giant tower to climb. A yellow tape measure wraps around the torso in a spiral like a
+ramp, straight pins stick out of the shoulders, small wooden bobbins of thread are pinned to the form and pull up a
+thread like a winch. A golden thimble shines on top of the knob. Tiny Spool hanging from a thread halfway up,
+being reeled up toward a bobbin. ${SPOOL} ${STILE}`,
+  },
+  'livello-6': {
+    ratio: '4:3',
+    prompt: `Level preview illustration "the golden thimble", the final level: a long path across the tailor's table
+made of a little of everything — thread spools as steps, a yellow tape measure turning like a clock hand, a green
+sponge, pins, a strip of fabric sliding sideways, floating sewing buttons, a bobbin — leading to a tall tower with a
+big shining golden thimble resting on a small red velvet cushion at the top. Two or three cute pale grey-brown
+clothes moths with soft fuzzy wings flutter around the tower. Tiny Spool in the foreground looking up at the
+thimble. ${SPOOL} ${STILE}`,
+  },
   vittoria: {
     ratio: '1:1',
     prompt: `${SPOOL} Victory illustration: Spool cheering with both arms up next to a shining golden thimble that

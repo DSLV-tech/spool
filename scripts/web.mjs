@@ -13,6 +13,8 @@ export const WEB = {
   'livello-2': { width: 320, quality: 80 },
   'livello-3': { width: 320, quality: 80 },
   'livello-4': { width: 320, quality: 80 },
+  'livello-5': { width: 320, quality: 80 },
+  'livello-6': { width: 320, quality: 80 },
   // Il tondo della vittoria (170 CSS): l'originale ritagliato è 480.
   vittoria: { width: 480, quality: 80 },
 };

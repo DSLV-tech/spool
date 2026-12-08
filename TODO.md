@@ -179,7 +179,8 @@ non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di dis
       niente sottotitolo né descrizione, logo a 24vh (20vh sotto i 700 px, con miniature più piccole). Misurato, tutto
       entra giusto: 1920×1080, 1440×900, 1366×768, 1280×720, 1024×768, 1024×600, 768×1024, 390×844, 360×640,
       844×390, 667×375
-- [ ] Illustrazione del livello 5 (`src/img/livello-5.webp`): per ora la scheda ripiega sul colore
+- [x] Illustrazione del livello 5 (`src/img/livello-5.webp`): il manichino col metro a spirale e le bobine, Spool appeso
+      al filo. Fatta dal Gemini web con il prompt di `scripts/immagini.mjs`; originale in `art/gemini/livello-5.jpeg`
 - [ ] Provare a mano il livello 5: il bot ci mette poco (28,5 s), forse va allungato
 - [x] Sesto livello, il finale, "Il ditale d'oro": un pezzo per livello in fila (rocchetti a scalini, metro girevole,
       spugna, due spilli per il filo, stoffa che scorre di lato, tre bottoni sospesi, bobina) fino alla torre con il
@@ -188,4 +189,5 @@ non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di dis
       Bot 44,7 s, 20 bottoni, medaglie 58 / 74 / 112. Bottone d'oro: filo turchese (settimo colore). A fine livello
       la vittoria dice "Il ditale d'oro è tuo!" e quanti bottoni d'oro si sono trovati.
 - [ ] Provare a mano il finale: le tarme si vedono abbastanza? Il cerchio attorno alla torre è giusto?
-- [ ] Illustrazione del livello 6 (`src/img/livello-6.webp`) e, magari, una per la fine del gioco
+- [ ] Illustrazione del livello 6 (`src/img/livello-6.webp`) e, magari, una per la fine del gioco. Il prompt c'è già in
+      `scripts/immagini.mjs`; il Gemini web (8 dicembre) dava errore a ogni richiesta, anche ridotta: riprovare
