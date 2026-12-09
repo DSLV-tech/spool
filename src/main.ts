@@ -299,6 +299,8 @@ async function main(): Promise<void> {
     for (const z of stage.level.ziplines) z.s = 0;
     prevZip = stage.level.ziplines.map(() => 0);
     trail.reset();
+    // Un salto di posizione: la camera va subito lì, invece di attraversare il livello inseguendo Spool.
+    follow.snap(p);
   }
 
   /** Ci si stacca dalla carrucola: si vola via con la sua velocità, un po' in su (di più saltando). */
@@ -325,7 +327,6 @@ async function main(): Promise<void> {
     respawnPoint.copy(level.spawn);
     placePlayer(level.spawn);
     follow.yaw = level.startYaw;
-    follow.snap(pos);
     stage.motion.reset();
     simTime = elapsed = 0;
     taken = falls = 0;

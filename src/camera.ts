@@ -7,6 +7,8 @@ type Rapier = typeof RAPIER;
 const IDENTITY = { x: 0, y: 0, z: 0, w: 1 };
 /** Sotto questa distanza libera alle spalle di Spool la camera prova ad alzarsi. */
 const MIN_ROOM = 2.5;
+/** Altezza della testa di Spool sopra il punto seguito: lì guarda la camera e da lì parte la sonda. */
+const HEAD = 0.9;
 
 /**
  * Camera in terza persona che orbita attorno a Spool. Una piccola sfera lanciata dalla testa verso la camera
@@ -50,9 +52,11 @@ export class FollowCamera {
     this.recenterTo = facing + Math.PI;
   }
 
+  /** Porta la camera su Spool senza passare per il livello (partenza, rispawn): guarda la testa, come `update`. */
   snap(target: THREE.Vector3): void {
     this.focus.copy(target);
-    this.aim.copy(target);
+    this.aim.copy(target).setY(target.y + HEAD);
+    this.recenterTo = null;
   }
 
   update(
@@ -91,12 +95,12 @@ export class FollowCamera {
     const lag = this.focus.clone().sub(target);
     const lagLength = lag.length();
     if (lagLength > 0.05) {
-      const from = { x: target.x, y: target.y + 0.9, z: target.z };
+      const from = { x: target.x, y: target.y + HEAD, z: target.z };
       const blocked = world.castShape(from, IDENTITY, lag.divideScalar(lagLength), this.probe, 0, lagLength, true, undefined, undefined, exclude);
       if (blocked) this.focus.copy(target);
     }
 
-    const head = this.focus.clone().add(new THREE.Vector3(0, 0.9, 0));
+    const head = this.focus.clone().setY(this.focus.y + HEAD);
     // Una sfera, non un raggio: la camera ha un ingombro (il piano vicino), e un raggio sottile passa rasente a una
     // parete curva lasciando la camera dentro. Se alle spalle di Spool c'è una parete a ridosso (si sale stretti al
     // manichino), la camera non ci sta: allora si alza sopra di lui, fino a trovare spazio.

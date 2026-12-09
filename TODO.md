@@ -260,7 +260,9 @@ Confronto fra le skill in `.claude/skills/` e il codice, in ordine di importanza
       metri, aghi, spugne, tarme e carrucole si disegnano fra l'ultimo passo e quello prima, secondo il tempo rimasto
       nell'accumulatore; dopo il disegno torna la posa vera. Partenza, rispawn e teletrasporto non si interpolano.
       Misurato in Chrome: la posa disegnata sta sempre fra le due pose vere. **Mai visto su uno schermo a 120/144 Hz**
-- [ ] Al rispawn la camera vola attraverso il livello: `respawn()` non chiama `follow.snap()` (lo fa solo la partenza)
+- [x] Al rispawn la camera volava attraverso il livello: ora `placePlayer` (partenza, rispawn, teletrasporto) chiama
+      `follow.snap()`, che guarda la testa di Spool come `update` (prima i piedi: un piccolo scatto in su a ogni partenza).
+      Misurato in Chrome: al primo frame dopo una caduta la camera è già a 2,75 da Spool
 - [ ] Salto: gravità più forte in discesa e un po' di sospensione in cima (oggi una gravità sola, `movement.ts`)
 - [ ] Salto: correzione sugli spigoli e velocità azzerata quando si sbatte la testa (non si leggono i contatti in alto)
 - [ ] Gamepad: zona morta sul raggio, non asse per asse (`input.ts`: taglia le diagonali); `logic/touch.ts` lo fa già
