@@ -29,7 +29,7 @@ L'immagine di concept (fatta con Gemini) è `docs/concept-v1.png`; lo stack è d
 ```bash
 npm install
 npm run dev          # Vite su http://localhost:5173 (nella sessione originale: porta 5179)
-npm test             # Vitest: logica pura (movimento, pendolo, vapore, scia, salvataggio, impostazioni, tasti, lingue, riepilogo, risoluzione, ascensore, unione degli oggetti, levetta, spinta fuori dai pezzi mobili, fantasma, medaglie, musica, bottoni d'oro) — 61 test
+npm test             # Vitest: logica pura (movimento, pendolo, vapore, scia, salvataggio, impostazioni, tasti, lingue, riepilogo, risoluzione, ascensore, unione degli oggetti, levetta, spinta fuori dai pezzi mobili, fantasma, medaglie, musica, bottoni d'oro, interpolazione) — 67 test
 npm run test:e2e     # Playwright: il bot gioca i 6 livelli in fila — webServer su porta 5180
 npm run build        # tsc --noEmit + vite build in dist/
 npm run models       # Blender headless: rigenera public/models/props.glb e i render in blender/renders/
@@ -63,6 +63,9 @@ Provato anche a mano.
   Rapier nuovi (`buildStage`); modello, scia, corda e sole passano alla scena nuova. Gestisce menu, pausa,
   vittoria, salvataggio, rispawn (spilli del tavolo, aghi, ferro caldo), trasporto delle piattaforme,
   rimbalzo sulla spugna, vapore, pendolo col filo. In sviluppo espone `window.__spool`.
+- `src/interp.ts` — interpolazione fra i passi di fisica: si disegna fra l'ultimo passo e quello prima (`alpha` dall'accumulatore),
+  poi si rimette la posa vera. **Un pezzo nuovo che si muove va aggiunto alla lista di `Motion` in `buildStage`**, e un salto
+  di posizione (rispawn) deve azzerare la posa di prima, altrimenti si vede una scia.
 - `src/level.ts` — tipi del livello e `Builder` con i mattoni (rocchetti, bottoni, metri, ditali, stoffe,
   aghi, gomitoli, cesto, spugna, asse, ferro, caldaia, filo del bucato, mollette…), `updateLevel`,
   `groundCarry`, `isMovingGround`, `touchesNeedle`, `touchesIron`, `steamAt`.

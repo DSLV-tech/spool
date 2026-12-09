@@ -253,5 +253,24 @@ In ordine di importanza. Le prove a mano dei livelli 4, 5 e 6 sono già sopra, n
 - [x] README con GIF della partita (`scripts/registra.mjs` registra tutti i livelli in `art/partita.mp4`)
 - [ ] Provare a mano teleferica e nuova camera (finora solo il bot e le schermate)
 
+### Revisione con le skill gamedev (9 dicembre)
+Confronto fra le skill in `.claude/skills/` e il codice, in ordine di importanza.
+
+- [x] **Interpolazione fra i passi di fisica** (`src/interp.ts`, `Motion`): la fisica resta a 60 Hz, ma Spool, bottoni,
+      metri, aghi, spugne, tarme e carrucole si disegnano fra l'ultimo passo e quello prima, secondo il tempo rimasto
+      nell'accumulatore; dopo il disegno torna la posa vera. Partenza, rispawn e teletrasporto non si interpolano.
+      Misurato in Chrome: la posa disegnata sta sempre fra le due pose vere. **Mai visto su uno schermo a 120/144 Hz**
+- [ ] Al rispawn la camera vola attraverso il livello: `respawn()` non chiama `follow.snap()` (lo fa solo la partenza)
+- [ ] Salto: gravità più forte in discesa e un po' di sospensione in cima (oggi una gravità sola, `movement.ts`)
+- [ ] Salto: correzione sugli spigoli e velocità azzerata quando si sbatte la testa (non si leggono i contatti in alto)
+- [ ] Gamepad: zona morta sul raggio, non asse per asse (`input.ts`: taglia le diagonali); `logic/touch.ts` lo fa già
+- [ ] Gamepad nei menu: muovere la selezione e confermare (oggi solo gioco e pausa)
+- [ ] La guida dei comandi mostra quelli dell'ultimo dispositivo usato (tastiera o gamepad)
+- [ ] Audio: tono e volume un po' a caso negli effetti ripetuti (bottoni, passi), limitatore sull'uscita, cursore del
+      volume al quadrato (lineare, quasi tutto il cambio sta nel primo quinto)
+- [ ] Interruttore "Scossoni" nelle impostazioni (oggi solo `prefers-reduced-motion` del sistema)
+- [ ] Meno oggetti nuovi a ogni frame (`new THREE.Vector3` e `clone()` in `main.ts` e `camera.ts`)
+- [ ] Shader compilati al caricamento del livello (`renderer.compileAsync`): primo bloom, scintille, tarme
+
 ### Prove sui dispositivi
 - [ ] L'app installata su un telefono vero, Android e iPhone (Condividi → Aggiungi a Home): mai provata

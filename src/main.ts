@@ -41,6 +41,7 @@ import { verticalFov } from './logic/touch';
 import { TouchControls } from './touch';
 import { Loading } from './loading';
 import { Occlusion } from './occlusion';
+import { Motion } from './interp';
 
 /** Tre passi: la fisica (WASM), i modelli, il primo livello costruito e disegnato. */
 const loading = new Loading(3);
@@ -82,6 +83,8 @@ interface Stage {
   body: RAPIER.RigidBody;
   collider: RAPIER.Collider;
   controller: RAPIER.KinematicCharacterController;
+  /** I pezzi del livello che si muovono, disegnati fra un passo di fisica e l'altro. */
+  motion: Motion;
 }
 
 interface Swing {
@@ -187,7 +190,14 @@ async function main(): Promise<void> {
     scene.add(sun, sun.target, model.root, dropShadow, ghost.root, trail.mesh, rope, dust.points, bursts.points);
     // Con l'aiuto acceso le tarme non ci sono proprio.
     for (const m of level.moths) m.mesh.visible = !settings.assist;
-    return { index, scene, world, level, body, collider, controller };
+    const motion = new Motion([
+      ...level.movers.map((m) => m.mesh),
+      ...level.rotators.map((r) => r.mesh),
+      ...level.needles.filter((n) => n.rate !== 0).map((n) => n.mesh),
+      ...level.bouncers.map((b) => b.mesh),
+      ...level.moths.map((m) => m.mesh),
+    ]);
+    return { index, scene, world, level, body, collider, controller, motion };
   }
 
   let stage = buildStage(0);
@@ -217,6 +227,13 @@ async function main(): Promise<void> {
   const ghosts = readGhosts(localStorage);
   const recorder = new GhostRecorder();
   const pos = stage.level.spawn.clone();
+  /** Dov'era Spool prima dell'ultimo passo di fisica, e dove lo si disegna (fra le due posizioni). */
+  const prevPos = pos.clone();
+  const shown = pos.clone();
+  /** La corsa delle carrucole prima dell'ultimo passo, per disegnarle senza scatti. */
+  let prevZip: number[] = stage.level.ziplines.map((z) => z.s);
+  /** Frazione del passo di fisica già trascorsa al momento del disegno (1 = l'ultimo passo, nessuna interpolazione). */
+  let alpha = 1;
   const respawnPoint = stage.level.spawn.clone();
   let move = restState();
   let grounded = false;
@@ -272,12 +289,15 @@ async function main(): Promise<void> {
 
   function placePlayer(p: THREE.Vector3): void {
     pos.copy(p);
+    // Un salto di posizione non si interpola: niente scia da dove si era caduti fino al rispawn.
+    prevPos.copy(p);
     stage.body.setTranslation(p, true);
     stage.body.setNextKinematicTranslation(p);
     move = restState();
     swing = null;
     ride = null;
     for (const z of stage.level.ziplines) z.s = 0;
+    prevZip = stage.level.ziplines.map(() => 0);
     trail.reset();
   }
 
@@ -306,6 +326,7 @@ async function main(): Promise<void> {
     placePlayer(level.spawn);
     follow.yaw = level.startYaw;
     follow.snap(pos);
+    stage.motion.reset();
     simTime = elapsed = 0;
     taken = falls = 0;
     // Niente di rimasto dalla partita prima: un tasto premuto e non ancora letto, o il "a terra" di un altro livello.
@@ -468,6 +489,9 @@ async function main(): Promise<void> {
 
   function fixedStep(dt: number): void {
     const { level, world, collider, controller, body } = stage;
+    stage.motion.save();
+    prevPos.copy(pos);
+    prevZip = level.ziplines.map((z) => z.s);
     simTime += dt;
     elapsed += dt;
     // Prima si guarda cosa c'è sotto i piedi, poi si muove il livello: se il raggio partisse dopo, un
@@ -676,7 +700,7 @@ async function main(): Promise<void> {
 
   function updateVisuals(dt: number, t: number): void {
     const level = stage.level;
-    model.root.position.copy(pos);
+    model.root.position.copy(shown);
     const vx = swing ? swing.vel.x : move.vx;
     const vz = swing ? swing.vel.z : move.vz;
     const speed = Math.hypot(vx, vz);
@@ -693,23 +717,25 @@ async function main(): Promise<void> {
     // Nella festa finale Spool guarda la camera e saltella, con il ditale d'oro sollevato sopra la testa.
     if (mode === 'ending') {
       const hop = Math.abs(Math.sin(endingTime * 6)) * Math.min(1, endingTime);
-      model.root.position.y = pos.y + hop * 0.7;
+      model.root.position.y = shown.y + hop * 0.7;
       model.root.rotation.y = follow.yaw;
     }
-    trail.update(new THREE.Vector3(pos.x, pos.y - PLAYER_FOOT + 0.04, pos.z), dt, probeGround, TABLE_Y + 0.03);
-    const foot = pos.y - PLAYER_FOOT;
-    placeDropShadow(dropShadow, pos.x, foot, pos.z, probeGround(new THREE.Vector3(pos.x, foot, pos.z), DROP_SHADOW_RANGE));
+    trail.update(new THREE.Vector3(shown.x, shown.y - PLAYER_FOOT + 0.04, shown.z), dt, probeGround, TABLE_Y + 0.03);
+    const foot = shown.y - PLAYER_FOOT;
+    placeDropShadow(dropShadow, shown.x, foot, shown.z, probeGround(new THREE.Vector3(shown.x, foot, shown.z), DROP_SHADOW_RANGE));
 
-    for (const z of level.ziplines) {
-      z.trolley.position.copy(z.from).addScaledVector(z.dir, z.s);
-      z.anchor.pos.copy(z.trolley.position).setY(z.trolley.position.y - 0.75);
-      z.anchor.ring.position.copy(z.anchor.pos);
-    }
+    level.ziplines.forEach((z, i) => {
+      // Il punto d'aggancio segue la corsa vera; carrucola e anello si disegnano fra un passo e l'altro.
+      z.anchor.pos.copy(z.from).addScaledVector(z.dir, z.s);
+      z.anchor.pos.y -= 0.75;
+      z.trolley.position.copy(z.from).addScaledVector(z.dir, THREE.MathUtils.lerp(prevZip[i] ?? z.s, z.s, alpha));
+      z.anchor.ring.position.copy(z.trolley.position).setY(z.trolley.position.y - 0.75);
+    });
     const hanging = swing?.anchor ?? ride?.zip.anchor ?? null;
     rope.visible = hanging !== null;
     if (hanging) {
-      const from = pos.clone().setY(pos.y + 0.6);
-      const span = hanging.pos.clone().sub(from);
+      const from = shown.clone().setY(shown.y + 0.6);
+      const span = hanging.ring.position.clone().sub(from);
       rope.position.copy(from);
       rope.scale.set(1, span.length(), 1);
       rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), span.normalize());
@@ -749,9 +775,9 @@ async function main(): Promise<void> {
       level.goal.mesh.scale.setScalar(1);
     }
 
-    sun.position.copy(pos).addScaledVector(level.sunDir, SUN_DISTANCE);
-    sun.target.position.copy(pos);
-    dust.update(pos, dt);
+    sun.position.copy(shown).addScaledVector(level.sunDir, SUN_DISTANCE);
+    sun.target.position.copy(shown);
+    dust.update(shown, dt);
     hud.setTime(elapsed);
   }
 
@@ -979,9 +1005,14 @@ async function main(): Promise<void> {
         }
         acc -= FIXED_DT;
       }
+      alpha = acc / FIXED_DT;
     } else {
       acc = 0;
+      alpha = 1;
     }
+    // Da qui si disegna: Spool e i pezzi che si muovono stanno fra l'ultimo passo di fisica e quello prima.
+    shown.lerpVectors(prevPos, pos, alpha);
+    stage.motion.blend(alpha);
 
     if (mode === 'ending') updateEnding(dt);
     const raw = input.takeLook(dt);
@@ -1006,9 +1037,10 @@ async function main(): Promise<void> {
         : tower
           ? Math.atan2(pos.x - tower.x, pos.z - tower.z)
           : null;
-    follow.update(pos, look, dt, stage.world, stage.collider, near && near.pos.y > pos.y ? near.pos : null, travel, preferYaw);
-    occlusion.update(stage.scene, camera, pos, dt);
-    fx.render(stage.scene, camera, camera.position.distanceTo(pos));
+    follow.update(shown, look, dt, stage.world, stage.collider, near && near.pos.y > pos.y ? near.pos : null, travel, preferYaw);
+    occlusion.update(stage.scene, camera, shown, dt);
+    fx.render(stage.scene, camera, camera.position.distanceTo(shown));
+    stage.motion.restore();
   });
 
   // Ganci per i collaudi automatici: stato, teletrasporto, passi di simulazione e il bot.
