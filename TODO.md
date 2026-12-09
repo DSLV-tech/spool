@@ -196,7 +196,7 @@ non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di dis
       finiva fuori, senza poterci arrivare scorrendo (375×667: −25 px; 844×390: −46 px e pulsanti tagliati). Ora il
       cartellino ha il margine sopra, e sotto i 760 / 700 px d'altezza tondo e titolo si stringono; in orizzontale
       statistiche su una riga e pulsanti affiancati. Misurato, livello normale e finale: entra tutto da 360×640 a 1920×1080
-- [ ] Un'illustrazione per la fine del gioco
+- [x] Un'illustrazione per la fine del gioco (vedi "Finale" sotto)
 
 ## Cosa manca al gioco (rilettura del 9 dicembre)
 
@@ -206,8 +206,10 @@ In ordine di importanza. Le prove a mano dei livelli 4, 5 e 6 sono già sopra, n
 - [x] Un momento in cui Spool prende il ditale d'oro: a fine dell'ultimo livello 4,5 s di festa (modo `ending`
       in `main.ts`): il ditale vola sopra la testa di Spool che saltella guardando la camera, scintille d'oro,
       fanfara (`Sfx.fanfare`). Un tasto o un clic la salta. Il bot la conta come traguardo.
-- [ ] L'illustrazione della fine del gioco: basta mettere `src/img/fine.webp` (`toWeb`, come la vittoria) e la
-      vittoria finale la usa da sola (`--arte-fine`, classe `vittoria-finale`). Da fare col Gemini web
+- [x] L'illustrazione della fine del gioco (`src/img/fine.webp`, 24 kB): Spool sul cuscino in cima a una torre di
+      rocchetti, col ditale d'oro sollevato. Dal Gemini web con il prompt `fine` di `scripts/immagini.mjs` e i soliti
+      riferimenti; originale in `art/gemini/fine.jpeg`, ritaglio attorno a Spool in `art/gemini/fine-ritagliata.jpg`.
+      La vittoria finale la mostra nel tondo (`--arte-fine`, classe `vittoria-finale`)
 - [x] Titoli di coda (`#fine`): scorrono in una finestrella, fermi con `prefers-reduced-motion`; musica del finale.
       Si aprono dalla vittoria finale e, a gioco finito, dalle impostazioni del titolo. Esc torna ai livelli
 - [x] Riepilogo di tutto il gioco nella stessa schermata (`src/logic/summary.ts`): per livello tempo, medaglia,

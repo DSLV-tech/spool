@@ -103,6 +103,14 @@ is bigger than Spool, sparkles and confetti made of tiny colorful buttons and th
 on a soft warm cream background that fades to plain cream at the edges (it will be shown inside a round frame).
 ${STILE}`,
   },
+  fine: {
+    ratio: '1:1',
+    prompt: `${SPOOL} Ending illustration for the very end of the game: Spool standing on a small red velvet
+cushion on top of a tall tower of thread spools, holding a shining golden thimble high above its head with both arms
+like a trophy, eyes closed with joy. Warm golden light pours from the thimble, tiny buttons and thread snippets fall
+like confetti, and far below the whole giant tailor's table is softly blurred in warm sunset light. Centered
+composition, the edges fade softly to warm cream (it will be shown inside a round frame). ${STILE}`,
+  },
 };
 
 function reference(path, mime) {

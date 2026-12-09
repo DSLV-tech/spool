@@ -17,6 +17,8 @@ export const WEB = {
   'livello-6': { width: 320, quality: 80 },
   // Il tondo della vittoria (170 CSS): l'originale ritagliato è 480.
   vittoria: { width: 480, quality: 80 },
+  // Lo stesso tondo, a fine gioco.
+  fine: { width: 480, quality: 80 },
 };
 
 /** Scrive `out` (WebP) da `input`, ridotta alla larghezza di `WEB[name]`. Restituisce i byte scritti. */
