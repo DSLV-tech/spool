@@ -155,7 +155,8 @@ non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di dis
 - [x] Musica generata per livello con la Web Audio API (nessun file)
 - [x] Scintille quando si raccoglie, sbuffi su atterraggi, spugna e scottature, scossoni sulle cadute lunghe
       (+2,5 kB gzip in tutto per musica, particelle e bottoni d'oro)
-- [ ] Teleferica sul filo del bucato (livello 3): cambia la strada, da decidere dopo la prova a mano
+- [x] ~~Teleferica sul filo del bucato (livello 3)~~: superata dalla teleferica in ogni livello (sotto, 9/12/2026);
+      il livello 3 ce l'ha in fondo, dalla staffetta dei ferri al traguardo
 - [x] Quarto livello, "La scatola da cucito", con i pezzi che ci sono già: si cammina sulle pareti di una
       scatola di legno a scomparti (`Builder.sewingBox`, il fondo è il tavolo con gli spilli); dentro un gomitolo
       enorme, il metro girevole, uno spillo appeso per il filo, la spugna; fuori tre bottoni mobili e una scala di
@@ -234,6 +235,23 @@ In ordine di importanza. Le prove a mano dei livelli 4, 5 e 6 sono già sopra, n
       Italiano a chi ha il browser in italiano, inglese agli altri; pulsante "Lingua" nelle impostazioni.
       L'e2e gira con `locale: 'it-IT'`
 - [ ] Far rileggere l'inglese a qualcuno di madrelingua
+
+### Revisione del 9 dicembre (dopo la registrazione della partita)
+- [x] **Teleferica** (`Builder.zipline`, `src/logic/zipline.ts`, 4 test): filo fra le teste di due spilli, carrucola da
+      agganciare col filo; si scende raccogliendo i bottoni sotto il cavo, in fondo ci si stacca da soli o saltando.
+      In fondo ai livelli 1–4, all'inizio del 5 e del 6 (da una torre di rocchetti alle spalle). Durante la discesa la
+      camera automatica sta di lato al filo; gli spilli hanno asta sottile e testa normale per non coprire l'arrivo
+- [x] Livello 1 più difficile: dopo le forbici teleferica, pila di stoffe e tre bottoni piccoli e svelti sul vuoto
+- [x] Livelli allungati e medaglie ritarate (bot ×1,3 / ×1,65 / ×2,5): 54 / 62 / 46,4 / 38,5 / 31,7 / 51,7 s,
+      bottoni 28 / 23 / 25 / 18 / 17 / 22
+- [x] Livello 3: il manico del ferro attraversava i bottoni; ora stanno sulla corsia laterale
+- [x] Camera dentro gli oggetti (manichino soprattutto): sonda sferica invece del raggio, si alza sopra Spool se dietro
+      non c'è spazio, attorno alle torri guarda da fuori (`level.towers`), gli oggetti in mezzo diventano trasparenti
+      (`src/occlusion.ts`). Fotogrammi con la camera dentro un collider: da 46 a 0 in tutti i livelli
+- [x] A ogni partenza si azzerano tasti premuti e stato "a terra" del livello prima (giocato dopo il 3, il 4 durava 5 s di più)
+- [x] Nuova schermata di caricamento (`src/loading.ts`), anche sugli schermi stretti
+- [x] README con GIF della partita (`scripts/registra.mjs` registra tutti i livelli in `art/partita.mp4`)
+- [ ] Provare a mano teleferica e nuova camera (finora solo il bot e le schermate)
 
 ### Prove sui dispositivi
 - [ ] L'app installata su un telefono vero, Android e iPhone (Condividi → Aggiungi a Home): mai provata
