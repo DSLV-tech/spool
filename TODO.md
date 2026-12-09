@@ -263,7 +263,16 @@ Confronto fra le skill in `.claude/skills/` e il codice, in ordine di importanza
 - [x] Al rispawn la camera volava attraverso il livello: ora `placePlayer` (partenza, rispawn, teletrasporto) chiama
       `follow.snap()`, che guarda la testa di Spool come `update` (prima i piedi: un piccolo scatto in su a ogni partenza).
       Misurato in Chrome: al primo frame dopo una caduta la camera è già a 2,75 da Spool
-- [ ] Salto: gravità più forte in discesa e un po' di sospensione in cima (oggi una gravità sola, `movement.ts`)
+- [x] Salto: gravità in discesa 1,8 volte quella in salita, e 0,4 appena passata la cima finché si scende più piano
+      di 4,8 m/s (`fallGravity`, `apexHang`, `apexSpeed` in `movement.ts`). Altezza (2,35), tempo in aria (0,78 s) e
+      salto lungo in corsa (7,05) restano quelli di prima, su cui sono fatti i livelli: si sente solo una caduta più
+      secca. La sospensione vale anche col tasto lasciato, altrimenti chi lo lascia in cima arriva 60 cm più corto
+      (il bot si fermava in cinque livelli). Bot invariato entro 0,15 s, medaglie invariate. **Da provare a mano**
+- [x] Gli spilli della teleferica non avevano collider: Spool li attraversava (livello 1, ma vale per tutti). Ora asta
+      e testa sono solide; dal lancio del filo Spool attraversa quelli della sua teleferica finché non ne è uscito,
+      perché appeso sta sotto la testa. La sonda della camera ignora le aste (`THIN_GROUPS` / `CAMERA_GROUPS`).
+      In console `__spool.watchInside()` registra, passo per passo, dove Spool entra in un collider
+- [ ] Sul bottone piccolo che sale (livello 1, il primo dopo la pila di stoffe) Spool affonda di 5 cm
 - [ ] Salto: correzione sugli spigoli e velocità azzerata quando si sbatte la testa (non si leggono i contatti in alto)
 - [ ] Gamepad: zona morta sul raggio, non asse per asse (`input.ts`: taglia le diagonali); `logic/touch.ts` lo fa già
 - [ ] Gamepad nei menu: muovere la selezione e confermare (oggi solo gioco e pausa)

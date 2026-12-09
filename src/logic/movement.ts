@@ -16,6 +16,14 @@ export interface MoveParams {
   /** Secondi in cui un salto premuto poco prima di atterrare resta valido. */
   jumpBuffer: number;
   maxFall: number;
+  /** Gravità in discesa, in multipli di `gravity`: si scende più in fretta di quanto si salga. */
+  fallGravity: number;
+  /**
+   * Appena passata la cima, finché si scende più piano di `apexSpeed`, la gravità si moltiplica per questo. Vale anche
+   * col tasto lasciato: altrimenti chi lo lascia in cima arriverebbe 60 cm più corto e i salti lunghi dei livelli no.
+   */
+  apexHang: number;
+  apexSpeed: number;
 }
 
 export const DEFAULT_MOVE: MoveParams = {
@@ -29,6 +37,11 @@ export const DEFAULT_MOVE: MoveParams = {
   coyoteTime: 0.15,
   jumpBuffer: 0.15,
   maxFall: 40,
+  // Si scende più in fretta, ma appena passata la cima si resta un attimo sospesi: altezza (2,35), tempo in aria
+  // (0,78 s) e lunghezza del salto in corsa (7,05) restano quelli del salto simmetrico, su cui sono fatti i livelli.
+  fallGravity: 1.8,
+  apexHang: 0.4,
+  apexSpeed: 4.8,
 };
 
 /** Con l'aiuto acceso: più tempo per saltare da un bordo o prima di atterrare, e più controllo in aria. */
@@ -90,7 +103,9 @@ export function stepMovement(
       vy *= p.jumpCut;
       rising = false;
     }
-    vy = Math.max(vy - p.gravity * dt, -p.maxFall);
+    let g = vy > 0 ? p.gravity : p.gravity * p.fallGravity;
+    if (vy <= 0 && vy > -p.apexSpeed) g *= p.apexHang;
+    vy = Math.max(vy - g * dt, -p.maxFall);
   }
 
   const speed = input.run ? p.runSpeed : p.walkSpeed;

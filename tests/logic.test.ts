@@ -401,3 +401,29 @@ describe('comandi touch', () => {
     expect(horizontal(verticalFov(390 / 844), 390 / 844)).toBeGreaterThan(1.7 * horizontal(55, 390 / 844));
   });
 });
+
+describe('arco del salto', () => {
+  /** Salto in corsa tenuto premuto sul piano: altezza massima, tempo in aria, lunghezza e velocità all'arrivo. */
+  function arc(p = DEFAULT_MOVE) {
+    const dt = 1 / 60;
+    const held: MoveInput = { dirX: 1, dirZ: 0, run: true, jumpPressed: false, jumpHeld: true };
+    let s = stepMovement({ ...restState(), vx: p.runSpeed }, { ...held, jumpPressed: true }, true, dt, p).state;
+    let y = 0, x = 0, t = 0, top = 0;
+    for (;;) {
+      y += s.vy * dt;
+      x += s.vx * dt;
+      t += dt;
+      top = Math.max(top, y);
+      if (y < 0) return { top, t, x, landing: s.vy };
+      s = stepMovement(s, held, false, dt, p).state;
+    }
+  }
+
+  it('si scende più in fretta, ma altezza e lunghezza restano quelle su cui sono fatti i livelli', () => {
+    const now = arc();
+    const symmetric = arc({ ...DEFAULT_MOVE, fallGravity: 1, apexHang: 1 });
+    expect(now.top).toBeCloseTo(symmetric.top, 5);
+    expect(Math.abs(now.x - symmetric.x)).toBeLessThan(0.2);
+    expect(now.landing).toBeLessThan(symmetric.landing * 1.15);
+  });
+});

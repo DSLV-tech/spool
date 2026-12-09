@@ -90,7 +90,18 @@ export interface Zipline {
   s: number;
   trolley: THREE.Object3D;
   anchor: Anchor;
+  /** Aste e teste dei due spilli. Appeso alla carrucola Spool sta proprio sotto una testa: questi li attraversa. */
+  pins: RAPIER.Collider[];
 }
+
+/**
+ * Gruppi di collisione delle aste sottili (gli spilli della teleferica): Spool ci sbatte, la sonda della camera no,
+ * altrimenti a ogni asta che passa dietro di lui la camera gli verrebbe addosso di scatto. Per le aste basta la
+ * trasparenza di `occlusion.ts`.
+ */
+export const THIN_GROUPS = 0x0002ffff;
+/** I gruppi da dare alle domande della camera: vede tutto tranne le aste sottili. */
+export const CAMERA_GROUPS = 0x0001fffd;
 
 /** Piattaforma che gira attorno a un perno verticale e porta con sé chi ci sta sopra. */
 export interface Rotator {
@@ -581,6 +592,7 @@ export class Builder {
     // lunghezza, e una testa grande come Spool coprirebbe la vista all'arrivo.
     const steel = new THREE.MeshStandardMaterial({ color: '#c9ced4', metalness: 0.9, roughness: 0.3 });
     const gold = new THREE.MeshStandardMaterial({ color: '#e0a82e', metalness: 0.3, roughness: 0.35 });
+    const pins: RAPIER.Collider[] = [];
     for (const [end, base] of [[from, fromBase], [to, toBase]] as const) {
       const height = end.y - base;
       const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, height, 8), steel);
@@ -589,6 +601,13 @@ export class Builder {
       knob.position.copy(end);
       this.add(shaft);
       this.add(knob);
+      // Un po' più grossa del disegno: un'asta da 7 cm si attraverserebbe di striscio.
+      pins.push(
+        this.world.createCollider(
+          this.R.ColliderDesc.cylinder(height / 2, 0.12).setTranslation(end.x, base + height / 2, end.z).setCollisionGroups(THIN_GROUPS),
+        ),
+        this.world.createCollider(this.R.ColliderDesc.ball(0.34).setTranslation(end.x, end.y, end.z)),
+      );
     }
     const span = to.clone().sub(from);
     const length = span.length();
@@ -619,7 +638,7 @@ export class Builder {
     const head = restyle(wheel, 'filo', (m) => m.color.set('#c8372d'));
     const hookAt = from.clone().setY(from.y - 0.75);
     const anchor: Anchor = { pos: hookAt, head, ring: this.anchorRing(hookAt), reel: null, zip: null };
-    const zip: Zipline = { from: from.clone(), to: to.clone(), dir, length, slope: -dir.y, s: 0, trolley, anchor };
+    const zip: Zipline = { from: from.clone(), to: to.clone(), dir, length, slope: -dir.y, s: 0, trolley, anchor, pins };
     anchor.zip = zip;
     this.level.anchors.push(anchor);
     this.level.ziplines.push(zip);

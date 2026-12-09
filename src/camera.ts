@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d';
 import { AUTO_CAMERA, autoYaw, wrapAngle } from './logic/camera';
+import { CAMERA_GROUPS } from './level';
 
 type Rapier = typeof RAPIER;
 
@@ -96,7 +97,7 @@ export class FollowCamera {
     const lagLength = lag.length();
     if (lagLength > 0.05) {
       const from = { x: target.x, y: target.y + HEAD, z: target.z };
-      const blocked = world.castShape(from, IDENTITY, lag.divideScalar(lagLength), this.probe, 0, lagLength, true, undefined, undefined, exclude);
+      const blocked = world.castShape(from, IDENTITY, lag.divideScalar(lagLength), this.probe, 0, lagLength, true, undefined, CAMERA_GROUPS, exclude);
       if (blocked) this.focus.copy(target);
     }
 
@@ -106,11 +107,11 @@ export class FollowCamera {
     // manichino), la camera non ci sta: allora si alza sopra di lui, fino a trovare spazio.
     const free = (pitch: number): { dir: THREE.Vector3; room: number } => {
       const dir = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(this.yaw) * Math.cos(pitch));
-      const hit = world.castShape(head, IDENTITY, dir, this.probe, 0, this.distance, true, undefined, undefined, exclude);
+      const hit = world.castShape(head, IDENTITY, dir, this.probe, 0, this.distance, true, undefined, CAMERA_GROUPS, exclude);
       if (!hit) return { dir, room: this.distance };
       if (hit.time_of_impact > 0) return { dir, room: hit.time_of_impact };
       // La sfera parte già a contatto (la testa è a meno di 30 cm da una parete): conta il raggio, meno un margine.
-      const ray = world.castRay(new this.R.Ray(head, dir), this.distance, true, undefined, undefined, exclude);
+      const ray = world.castRay(new this.R.Ray(head, dir), this.distance, true, undefined, CAMERA_GROUPS, exclude);
       return { dir, room: ray ? Math.max(0, ray.timeOfImpact - 0.3) : this.distance };
     };
     let best = free(this.pitch);

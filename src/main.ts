@@ -239,6 +239,23 @@ async function main(): Promise<void> {
   let grounded = false;
   let swing: Swing | null = null;
   let ride: Ride | null = null;
+  /**
+   * Gli spilli della teleferica presa per ultima: Spool li attraversa da quando lancia il filo finché non ne è uscito,
+   * perché appeso sta proprio sotto la loro testa, dentro l'asta.
+   */
+  let passPins: RAPIER.Collider[] = [];
+  /** Per il controller: tutto è solido tranne gli spilli da attraversare e, se serve, la piattaforma su cui si sta. */
+  const solid = (skip: RAPIER.Collider | null = null) => (c: RAPIER.Collider) => c.handle !== skip?.handle && !passPins.some((p) => p.handle === c.handle);
+  /** Spool tocca ancora uno degli spilli da attraversare? */
+  const insidePins = (): boolean => {
+    let touching = false;
+    const shape = new R.Capsule(PLAYER_HALF_HEIGHT, PLAYER_RADIUS + 0.05);
+    stage.world.intersectionsWithShape(pos, { x: 0, y: 0, z: 0, w: 1 }, shape, (c) => {
+      touching = passPins.some((p) => p.handle === c.handle);
+      return !touching;
+    });
+    return touching;
+  };
   let simTime = 0;
   let elapsed = 0;
   let taken = 0;
@@ -287,6 +304,20 @@ async function main(): Promise<void> {
     hud.setLevel(index, local(LEVELS[index]!.name));
   }
 
+  /** Solo per le prove (`__spool.watchInside()`): dove Spool è finito dentro un collider, passo per passo. */
+  let insideLog: string[] | null = null;
+  // `playerInside`: i collider in cui Spool è entrato (la capsula appena ristretta, per non contare i contatti).
+  const playerInside = (): string[] => {
+    const found: string[] = [];
+    const shrunk = new R.Capsule(PLAYER_HALF_HEIGHT, PLAYER_RADIUS - 0.05);
+    stage.world.intersectionsWithShape(pos, { x: 0, y: 0, z: 0, w: 1 }, shrunk, (c) => {
+      if (c === stage.collider || c.isSensor()) return true;
+      const t = c.translation();
+      found.push(`forma ${c.shapeType()} a ${[t.x, t.y, t.z].map((v) => v.toFixed(2))} Spool ${pos.toArray().map((v) => v.toFixed(2))}`);
+      return true;
+    });
+    return found;
+  };
   function placePlayer(p: THREE.Vector3): void {
     pos.copy(p);
     // Un salto di posizione non si interpola: niente scia da dove si era caduti fino al rispawn.
@@ -296,6 +327,7 @@ async function main(): Promise<void> {
     move = restState();
     swing = null;
     ride = null;
+    passPins = [];
     for (const z of stage.level.ziplines) z.s = 0;
     prevZip = stage.level.ziplines.map(() => 0);
     trail.reset();
@@ -544,12 +576,15 @@ async function main(): Promise<void> {
         // La carrucola parte con la velocità che Spool ha lungo il filo (almeno quella minima).
         const d = anchor.zip.dir;
         ride = { zip: anchor.zip, v: zipStart(move.vx * d.x + move.vy * d.y + move.vz * d.z), attached: false, pulling: 0 };
+        passPins = anchor.zip.pins;
         sfx.thread();
       } else if (anchor && anchor.pos.y > pos.y) {
         swing = { anchor, length: Math.max(2.5, anchor.pos.distanceTo(pos)), vel: { x: move.vx, y: move.vy, z: move.vz } };
         sfx.thread();
       }
     }
+
+    if (!ride && passPins.length > 0 && !insidePins()) passPins = [];
 
     // Le carrucole lasciate tornano in cima da sole.
     for (const z of level.ziplines) {
@@ -570,7 +605,7 @@ async function main(): Promise<void> {
         if (gap > ZIP_PULL * dt) desired.multiplyScalar((ZIP_PULL * dt) / gap);
         else ride.attached = true;
       }
-      controller.computeColliderMovement(collider, desired);
+      controller.computeColliderMovement(collider, desired, undefined, undefined, solid());
       const moved = controller.computedMovement();
       pos.add(moved);
       grounded = false;
@@ -587,7 +622,7 @@ async function main(): Promise<void> {
       const push = { x: dir.x * SWING_PUSH, y: 0, z: dir.z * SWING_PUSH };
       const next = swingStep(pos, swing.vel, swing.anchor.pos, swing.length, DEFAULT_MOVE.gravity, push, dt);
       desired = new THREE.Vector3(next.pos.x - pos.x, next.pos.y - pos.y, next.pos.z - pos.z);
-      controller.computeColliderMovement(collider, desired);
+      controller.computeColliderMovement(collider, desired, undefined, undefined, solid());
       const moved = controller.computedMovement();
       // Se qualcosa ci ha fermato, la velocità del pendolo si adegua all'urto.
       const blocked = Math.hypot(moved.x - desired.x, moved.y - desired.y, moved.z - desired.z) > 0.01;
@@ -626,7 +661,7 @@ async function main(): Promise<void> {
         desired,
         undefined,
         undefined,
-        riding ? (c: RAPIER.Collider) => c.handle !== platform.handle : undefined,
+        solid(riding ? platform : null),
       );
       const moved = controller.computedMovement();
       grounded = controller.computedGrounded() || riding;
@@ -650,6 +685,7 @@ async function main(): Promise<void> {
     body.setNextKinematicTranslation(pos);
     world.step();
     recorder.add(simTime, pos);
+    if (insideLog) for (const h of playerInside()) insideLog.push(`${elapsed.toFixed(2)} s${ride ? ' teleferica' : ''}${swing ? ' filo' : ''}: ${h}`);
 
     for (const c of level.collectibles) {
       if (!c.taken && c.pos.distanceTo(pos) < PICKUP_RADIUS) {
@@ -1102,7 +1138,7 @@ async function main(): Promise<void> {
       return inside;
     };
     Object.assign(window, {
-      __spool: { ...api, scene: () => stage.scene, renderer, bot: (index = 0) => runBot(api, index), play, report: () => liveReport, cameraInside },
+      __spool: { ...api, scene: () => stage.scene, renderer, bot: (index = 0) => runBot(api, index), play, report: () => liveReport, cameraInside, playerInside, watchInside: () => (insideLog = []) },
     });
   }
 }
