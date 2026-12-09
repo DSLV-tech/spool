@@ -10,8 +10,8 @@ import { Input } from './input';
 import { Props } from './props';
 import { TABLE_Y, groundCarry, isMovingGround, poseCoins, pushOutOfMovers, steamAt, touchesIron, touchesMoth, touchesNeedle, updateLevel, type Anchor, type Level, type Secret } from './level';
 import { buildLevel, LEVELS } from './levels';
-import { DEFAULT_MOVE, restState, stepMovement } from './logic/movement';
-import { readSave, recordFinish, recordOf, recordSecret, secretsFound, writeSave } from './logic/save';
+import { ASSIST_MOVE, DEFAULT_MOVE, restState, stepMovement } from './logic/movement';
+import { emptySave, eraseSave, readSave, recordFinish, recordOf, recordSecret, secretsFound, writeSave } from './logic/save';
 import { nearestAnchor, swingStep } from './logic/swing';
 import { steamVelocity } from './logic/steam';
 import type { V3 } from './logic/vec';
@@ -27,10 +27,14 @@ import {
 import { ThreadTrail, type GroundProbe } from './trail';
 import { Dust } from './dust';
 import { PostFx } from './postfx';
-import { readSettings, THREAD_COLORS, unlockedColors, writeSettings, type Settings } from './logic/settings';
+import { readSettings, SWITCHES, THREAD_COLORS, unlockedColors, writeSettings, type Settings } from './logic/settings';
 import { Bursts } from './burst';
-import { ghostAt, GhostRecorder, readGhosts, writeGhosts } from './logic/ghost';
-import { MEDAL_NAMES, medalFor, nextMedal } from './logic/medals';
+import { GHOST_KEY, ghostAt, GhostRecorder, readGhosts, writeGhosts } from './logic/ghost';
+import { medalFor, nextMedal, type Medal } from './logic/medals';
+import { applyLang, currentLang, local, t } from './i18n';
+import { DEFAULT_KEYS, keyLabel, rebind, type KeyAction } from './logic/keys';
+import { detectLang, LANGS, STRINGS, type Key } from './logic/strings';
+import { gameFinished, gameSummary } from './logic/summary';
 import { DynamicResolution } from './logic/resolution';
 import { verticalFov } from './logic/touch';
 import { TouchControls } from './touch';
@@ -47,7 +51,21 @@ const PICKUP_RADIUS = 1.4;
 /** Distanza orizzontale da un ago entro cui si viene punti (ago + corpo di Spool). */
 const NEEDLE_RADIUS = 0.9;
 
-type Mode = 'title' | 'playing' | 'paused' | 'won';
+/** `ending`: la piccola festa attorno al ditale d'oro a fine gioco, prima della schermata di vittoria. */
+type Mode = 'title' | 'playing' | 'paused' | 'ending' | 'won' | 'end';
+/** Quanto dura la festa finale, in secondi (un tasto la salta). */
+const ENDING_SECONDS = 4.5;
+
+/** Nomi dei tasti speciali nella lingua corrente (lettere e cifre si scrivono da sole). */
+function keyNames(): Record<string, string> {
+  const names: Record<string, string> = {};
+  for (const key of Object.keys(STRINGS.it) as Key[]) {
+    if (key.startsWith('nome.')) names[key.slice(5)] = t(key);
+  }
+  return names;
+}
+
+const medalName = (medal: Medal | null): string => (medal ? t(`medaglia.${medal}`) : t('fine.nessuna'));
 
 /** Tutto ciò che appartiene a un livello caricato: scena, fisica e il corpo di Spool in quel mondo. */
 interface Stage {
@@ -67,6 +85,9 @@ interface Swing {
 }
 
 async function main(): Promise<void> {
+  // La lingua prima di tutto: anche "Caricamento…" deve uscire in quella giusta.
+  let settings = readSettings(localStorage);
+  applyLang(settings.lang ?? detectLang(navigator.languages));
   // Rapier si carica qui e non con un import statico: il suo WASM si avvia all'import, e se fallisce
   // l'errore deve arrivare al catch in fondo (messaggio "serve WebAssembly"), non bloccare tutta la pagina.
   // Il WASM è un file a parte: il browser lo compila mentre lo scarica, insieme ai modelli.
@@ -101,7 +122,6 @@ async function main(): Promise<void> {
   sun.shadow.normalBias = 0.03;
   const camera = new THREE.PerspectiveCamera(verticalFov(innerWidth / innerHeight), innerWidth / innerHeight, 0.1, 700);
   const fx = new PostFx(renderer);
-  let settings = readSettings(localStorage);
   fx.depthOfField = settings.depthOfField;
 
   const model = buildSpool(props);
@@ -141,6 +161,8 @@ async function main(): Promise<void> {
     world.step();
     // Gli oggetti di Spool passano alla scena nuova (add li toglie da quella vecchia).
     scene.add(sun, sun.target, model.root, dropShadow, ghost.root, trail.mesh, rope, dust.points, bursts.points);
+    // Con l'aiuto acceso le tarme non ci sono proprio.
+    for (const m of level.moths) m.mesh.visible = !settings.assist;
     return { index, scene, world, level, body, collider, controller };
   }
 
@@ -182,19 +204,26 @@ async function main(): Promise<void> {
   let facing = Math.PI;
   let squash = 0;
   let total = stage.level.collectibles.length;
+  /** Tempo della festa finale. */
+  let endingTime = 0;
+  /** L'azione che aspetta un tasto nuovo nella guida dei comandi. */
+  let rebinding: KeyAction | null = null;
 
   const recordText = (index: number): string => {
     const r = recordOf(save, index);
     if (r.bestTime === null) return '';
     const medal = medalFor(r.bestTime, LEVELS[index]!.medals);
-    const prefix = medal ? `${MEDAL_NAMES[medal]} · ` : '';
-    const secret = r.secret ? " · bottone d'oro ✓" : '';
-    return `${prefix}Record ${formatTime(r.bestTime)} · bottoni ${r.bestButtons}${secret}`;
+    const parts = [
+      ...(medal ? [medalName(medal)] : []),
+      t('scheda.record', { tempo: formatTime(r.bestTime), bottoni: r.bestButtons }),
+      ...(r.secret ? [t('scheda.segreto')] : []),
+    ];
+    return parts.join(' · ');
   };
 
   function showMenu(): void {
     hud.renderLevels(
-      LEVELS.map((l, i) => ({ name: l.name, blurb: l.blurb, locked: i >= save.unlocked, record: recordText(i) })),
+      LEVELS.map((l, i) => ({ name: local(l.name), blurb: local(l.blurb), locked: i >= save.unlocked, record: recordText(i) })),
       (i) => {
         sfx.unlock();
         startLevel(i);
@@ -206,8 +235,8 @@ async function main(): Promise<void> {
     switchStage(index);
     resetRun();
     setMode('playing');
-    hud.flash(`${index + 1} · ${LEVELS[index]!.name}`);
-    hud.setLevel(index, LEVELS[index]!.name);
+    hud.flash(`${index + 1} · ${local(LEVELS[index]!.name)}`);
+    hud.setLevel(index, local(LEVELS[index]!.name));
   }
 
   function placePlayer(p: THREE.Vector3): void {
@@ -257,7 +286,7 @@ async function main(): Promise<void> {
       falls++;
       if (burned) sfx.burn();
       else sfx.fall();
-      hud.flash(burned ? 'Scotta!' : cause === 'tarma' ? 'Una tarma!' : 'Punto!');
+      hud.flash(t(burned ? 'avviso.scotta' : cause === 'tarma' ? 'avviso.tarma' : 'avviso.punto'));
     }
   }
 
@@ -265,9 +294,14 @@ async function main(): Promise<void> {
     mode = next;
     input.clearPressed();
     if (next === 'paused') hud.setPauseStats(elapsed, taken, total, falls);
-    hud.show(next === 'playing' ? 'none' : next === 'paused' ? 'pause' : next === 'won' ? 'win' : 'title');
+    if (next !== 'title') stopRebinding();
+    const screens = { title: 'title', playing: 'none', paused: 'pause', ending: 'none', won: 'win', end: 'end' } as const;
+    hud.show(screens[next]);
+    // Durante la festa finale niente HUD: solo Spool e il ditale.
+    if (next === 'ending') hud.root.hidden = true;
     touch.setActive(next === 'playing');
-    sfx.playMusic(next === 'playing' || next === 'paused' ? stage.index : null);
+    // I titoli di coda hanno la musica del finale.
+    sfx.playMusic(next === 'playing' || next === 'paused' ? stage.index : next === 'end' ? LEVELS.length - 1 : null);
     sfx.duckMusic(next === 'paused');
     // Col tocco niente blocco del puntatore: non c'è un puntatore da bloccare, e la pausa ha il suo pulsante.
     if (next === 'playing' && !touch.enabled) {
@@ -285,7 +319,7 @@ async function main(): Promise<void> {
     bursts.emit(secret.pos, 48, '#ffcf4a', 7, 2);
     follow.shake(0.25);
     if (recordOf(save, stage.index).secret) {
-      hud.flash("Bottone d'oro");
+      hud.flash(t('avviso.segreto'));
       return;
     }
     save = recordSecret(save, stage.index);
@@ -293,9 +327,9 @@ async function main(): Promise<void> {
     const color = unlockedColors(secretsFound(save)) - 1;
     if (color > 0 && color !== settings.threadColor) {
       changeSettings({ threadColor: color });
-      hud.flash(`Bottone d'oro! Filo ${THREAD_COLORS[color]!.name}`);
+      hud.flash(t('avviso.segreto.colore', { colore: t(`colore.${THREAD_COLORS[color]!.name}`) }));
     } else {
-      hud.flash("Bottone d'oro!");
+      hud.flash(t('avviso.segreto.nuovo'));
     }
   }
 
@@ -310,24 +344,54 @@ async function main(): Promise<void> {
       ghosts[stage.index] = recorder.finish(elapsed);
       writeGhosts(localStorage, ghosts);
     }
-    save = recordFinish(save, stage.index, elapsed, taken, LEVELS.length);
+    save = recordFinish(save, stage.index, elapsed, taken, LEVELS.length, total);
     writeSave(localStorage, save);
     const medal = medalFor(elapsed, medals);
-    hud.setSummary(elapsed, taken, total, falls, medal ? MEDAL_NAMES[medal] : '—', medal === 'oro');
+    hud.setSummary(elapsed, taken, total, falls, medalName(medal), medal === 'oro');
     const next = nextMedal(recordOf(save, stage.index).bestTime, medals);
-    const goal = next ? ` · per ${next.medal === 'bronzo' ? 'il bronzo' : `l'${next.medal}`} sotto ${formatTime(next.limit)}` : '';
+    const goal = next ? ` · ${t(`medaglia.prossima.${next.medal}`, { tempo: formatTime(next.limit) })}` : '';
     hud.setText('record-fine', recordText(stage.index) + goal);
     const last = stage.index + 1 >= LEVELS.length;
     hud.nextButton.hidden = last;
+    hud.win.classList.toggle('vittoria-finale', last);
     // L'ultimo livello chiude il gioco: il ditale d'oro vero, e quanti bottoni d'oro si sono trovati in tutto.
-    hud.setText('titolo-fine', last ? "Il ditale d'oro è tuo!" : "Ditale d'oro!");
-    hud.setEnding(
-      last
-        ? `Spool ha attraversato tutta la sartoria. Bottoni d'oro trovati: ${secretsFound(save)} su ${LEVELS.length}.`
-        : null,
-    );
+    hud.setText('titolo-fine', t(last ? 'vittoria.fine.titolo' : 'vittoria.titolo'));
+    hud.setEnding(last ? t('vittoria.fine.testo', { segreti: secretsFound(save), livelli: LEVELS.length }) : null);
     showMenu();
-    setMode('won');
+    applySettings();
+    // A fine gioco, prima della vittoria, una piccola festa attorno al ditale.
+    if (last) {
+      endingTime = 0;
+      sfx.fanfare();
+      setMode('ending');
+    } else {
+      setMode('won');
+    }
+  }
+
+  /** La festa finale: la camera gira attorno a Spool che salta di gioia, con scintille d'oro. */
+  function updateEnding(dt: number): void {
+    const before = endingTime;
+    endingTime += dt;
+    // La camera scende quasi all'altezza di Spool, per vedere il ditale sopra la sua testa.
+    follow.pitch += (0.12 - follow.pitch) * (1 - Math.exp(-dt * 2));
+    // Una manciata di scintille ogni mezzo secondo, attorno al ditale.
+    if (Math.floor(endingTime * 2) > Math.floor(before * 2)) {
+      const goal = stage.level.goal.pos;
+      const a = endingTime * 2.3;
+      bursts.emit(new THREE.Vector3(goal.x + Math.cos(a) * 1.5, goal.y + 1.5, goal.z + Math.sin(a) * 1.5), 30, '#ffd166', 6, 2.5);
+    }
+    const skip = input.consume('jump') || input.consume('thread') || input.consume('pause');
+    if (endingTime >= ENDING_SECONDS || skip) setMode('won');
+  }
+
+  function showCredits(): void {
+    hud.renderEnd(
+      gameSummary(save, LEVELS.map((l) => l.medals)),
+      LEVELS.map((l) => local(l.name)),
+      medalName,
+    );
+    setMode('end');
   }
 
   /** Quota del terreno sotto `p` entro `depth` metri (per il filo della scia), ignorando Spool. */
@@ -434,6 +498,7 @@ async function main(): Promise<void> {
         { dirX: dir.x, dirZ: dir.z, run: bot ? bot.run : input.runHeld(), jumpPressed, jumpHeld: bot ? bot.jump : input.jumpHeld() },
         grounded,
         dt,
+        settings.assist ? ASSIST_MOVE : DEFAULT_MOVE,
       );
       move = r.state;
       if (r.jumped) sfx.jump();
@@ -508,7 +573,7 @@ async function main(): Promise<void> {
     }
     if (pos.y < level.killY || touchesNeedle(level, pos, PLAYER_FOOT, NEEDLE_RADIUS)) respawn(true);
     else if (touchesIron(level, pos, PLAYER_FOOT, PLAYER_RADIUS)) respawn(true, 'scotta');
-    else if (touchesMoth(level, pos)) respawn(true, 'tarma');
+    else if (!settings.assist && touchesMoth(level, pos)) respawn(true, 'tarma');
   }
 
   /** Il fantasma corre accanto a Spool con il tempo del giro in corso; sparisce quando il suo giro finisce. */
@@ -543,6 +608,12 @@ async function main(): Promise<void> {
     updateGhost(t);
     squash = Math.max(0, squash - dt * 1.6);
     animateSpool(model, t, speed, swing ? swing.vel.y : move.vy, grounded && !swing, squash);
+    // Nella festa finale Spool guarda la camera e saltella, con il ditale d'oro sollevato sopra la testa.
+    if (mode === 'ending') {
+      const hop = Math.abs(Math.sin(endingTime * 6)) * Math.min(1, endingTime);
+      model.root.position.y = pos.y + hop * 0.7;
+      model.root.rotation.y = follow.yaw;
+    }
     trail.update(new THREE.Vector3(pos.x, pos.y - PLAYER_FOOT + 0.04, pos.z), dt, probeGround, TABLE_Y + 0.03);
     const foot = pos.y - PLAYER_FOOT;
     placeDropShadow(dropShadow, pos.x, foot, pos.z, probeGround(new THREE.Vector3(pos.x, foot, pos.z), DROP_SHADOW_RANGE));
@@ -556,7 +627,7 @@ async function main(): Promise<void> {
       rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), span.normalize());
     }
 
-    const near = swing ? null : nearestAnchor(pos, level.anchors, THREAD_RANGE);
+    const near = swing || mode === 'ending' ? null : nearestAnchor(pos, level.anchors, THREAD_RANGE);
     if (swing?.anchor.reel && swing.length > REEL_MIN) swing.anchor.reel.rotation.y += dt * 14;
     for (const a of level.anchors) {
       const show = a === near && a.pos.y > pos.y;
@@ -568,19 +639,7 @@ async function main(): Promise<void> {
     }
     const canThread = !!near && near.pos.y > pos.y;
     touch.setThreadReady(mode === 'playing' && (!!swing || canThread));
-    hud.setHint(
-      mode !== 'playing'
-        ? null
-        : swing
-          ? touch.enabled
-            ? 'Salta · via   ·   Filo · stacca'
-            : 'Spazio · salta via   ·   E · stacca il filo'
-          : canThread
-            ? touch.enabled
-              ? 'Filo · lancia il filo'
-              : 'E · lancia il filo'
-            : null,
-    );
+    hud.setHint(mode !== 'playing' ? null : swing ? hint(['jump', 'aiuto.saltavia', 'aiuto.tocco.via'], ['thread', 'aiuto.stacca', 'aiuto.tocco.stacca']) : canThread ? hint(['thread', 'aiuto.lancia', 'aiuto.lancia']) : null);
 
     poseCoins(level, t);
     if (level.secret && !level.secret.taken) {
@@ -589,12 +648,35 @@ async function main(): Promise<void> {
     }
     bursts.update(dt);
     level.goal.mesh.rotation.y = t * 1.2;
-    level.goal.mesh.position.y = level.goal.pos.y + Math.sin(t * 2) * 0.15;
+    level.goal.mesh.position.copy(level.goal.pos);
+    level.goal.mesh.position.y += Math.sin(t * 2) * 0.15;
+    if (mode === 'ending') {
+      // Il ditale vola sopra la testa di Spool e lì resta, a ogni salto.
+      const k = THREE.MathUtils.smoothstep(endingTime, 0, 1.2);
+      const above = model.root.position.clone().setY(model.root.position.y + 2.1);
+      level.goal.mesh.position.lerp(above, k);
+      level.goal.mesh.scale.setScalar(1 - 0.45 * k);
+      level.goal.mesh.rotation.y = t * 3;
+    } else {
+      level.goal.mesh.scale.setScalar(1);
+    }
 
     sun.position.copy(pos).addScaledVector(level.sunDir, SUN_DISTANCE);
     sun.target.position.copy(pos);
     dust.update(pos, dt);
     hud.setTime(elapsed);
+  }
+
+  /** Suggerimento "Tasto · azione   ·   Tasto · azione" con i tasti scelti (o i pulsanti del tocco). */
+  function hint(...parts: [KeyAction, Key, Key][]): string {
+    const names = keyNames();
+    return parts
+      .map(([action, text, touchText]) =>
+        touch.enabled
+          ? `${t(action === 'jump' ? 'tocco.salta' : 'tocco.filo')} · ${t(touchText)}`
+          : `${keyLabel(settings.keys[action], names)} · ${t(text)}`,
+      )
+      .join('   ·   ');
   }
 
   function changeSettings(change: Partial<Settings>): void {
@@ -607,22 +689,70 @@ async function main(): Promise<void> {
   function applySettings(): void {
     fx.depthOfField = settings.depthOfField;
     sfx.setMusic(settings.music);
+    sfx.setEffects(settings.effects);
+    sfx.setVolume(settings.volume);
+    input.setKeys(settings.keys);
+    for (const m of stage.level.moths) m.mesh.visible = !settings.assist;
     const color = THREAD_COLORS[settings.threadColor]!;
     setSpoolColor(model, color.hex);
     trail.setColor(color.hex);
     (rope.material as THREE.MeshStandardMaterial).color.set(color.hex);
-    for (const { key, label } of switches) {
+    for (const key of SWITCHES) {
       for (const button of document.querySelectorAll<HTMLButtonElement>(`[data-impostazione="${key}"]`)) {
         button.setAttribute('aria-pressed', String(settings[key]));
-        // Gli interruttori della pausa mostrano lo stato col cursore disegnato; i pulsanti del titolo a parole.
-        button.textContent = button.classList.contains('interruttore') ? label : `${label}: ${settings[key] ? 'sì' : 'no'}`;
+        const label = el('span', t(`imp.${key}`));
+        // L'aiuto dice cosa fa: più permissivo con i salti, niente tarme.
+        if (key === 'assist') button.replaceChildren(label, el('small', t('imp.assist.spiega')));
+        else button.replaceChildren(label);
       }
+    }
+    for (const range of document.querySelectorAll<HTMLInputElement>('[data-volume]')) {
+      range.value = String(Math.round(settings.volume * 10));
+      range.setAttribute('aria-valuetext', `${Math.round(settings.volume * 100)}%`);
     }
     const count = unlockedColors(secretsFound(save));
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-colore-filo]')) {
       button.disabled = count < 2;
-      button.textContent = count < 2 ? "Filo: rosso · altri colori nei bottoni d'oro" : `Filo: ${color.name}`;
+      button.textContent = count < 2 ? t('imp.filo.bloccato') : t('imp.filo', { colore: t(`colore.${color.name}`) });
     }
+    // Titoli di coda: dalla vittoria finale sempre, dalle impostazioni del titolo una volta finito il gioco.
+    const finished = gameFinished(save, LEVELS.length);
+    for (const button of hud.creditsButtons) button.hidden = button.id === 'titoli' ? !hud.win.classList.contains('vittoria-finale') : !finished;
+    renderKeys();
+  }
+
+  function renderKeys(): void {
+    hud.renderKeys(settings.keys, keyNames(), rebinding, (action) => {
+      if (rebinding === action) {
+        stopRebinding();
+        return;
+      }
+      rebinding = action;
+      input.captureNextKey((code) => {
+        rebinding = null;
+        // Esc annulla; un tasto riservato (frecce) lascia com'era.
+        if (code !== 'Escape') changeSettings({ keys: rebind(settings.keys, action, code) });
+        else renderKeys();
+      });
+      renderKeys();
+    });
+  }
+
+  function stopRebinding(): void {
+    if (rebinding === null) return;
+    rebinding = null;
+    input.captureNextKey(null);
+    renderKeys();
+  }
+
+  /** Cancella record, fantasmi e colori sbloccati; le altre impostazioni restano. */
+  function eraseProgress(): void {
+    eraseSave(localStorage, [GHOST_KEY]);
+    save = emptySave();
+    ghosts.length = 0;
+    changeSettings({ threadColor: 0 });
+    showMenu();
+    hud.flash(t('imp.azzerato'));
   }
 
   showMenu();
@@ -631,15 +761,14 @@ async function main(): Promise<void> {
   for (const button of hud.menuButtons) button.addEventListener('click', () => setMode('title'));
   hud.resumeButton.addEventListener('click', () => setMode('playing'));
   hud.restartButton.addEventListener('click', () => startLevel(stage.index));
+  for (const button of hud.creditsButtons) button.addEventListener('click', showCredits);
+  hud.resetKeysButton.addEventListener('click', () => {
+    stopRebinding();
+    changeSettings({ keys: { ...DEFAULT_KEYS } });
+  });
   const setBlur = (on: boolean) => changeSettings({ depthOfField: on });
   // Interruttori sì/no (nel titolo e in pausa): `data-impostazione` dice quale.
-  const switches: { key: 'depthOfField' | 'ghost' | 'music' | 'autoCamera'; label: string }[] = [
-    { key: 'depthOfField', label: 'Sfondo sfocato' },
-    { key: 'ghost', label: 'Fantasma' },
-    { key: 'music', label: 'Musica' },
-    { key: 'autoCamera', label: 'Camera automatica' },
-  ];
-  for (const { key } of switches) {
+  for (const key of SWITCHES) {
     for (const button of document.querySelectorAll<HTMLButtonElement>(`[data-impostazione="${key}"]`)) {
       button.addEventListener('click', () => changeSettings({ [key]: !settings[key] }));
     }
@@ -650,8 +779,45 @@ async function main(): Promise<void> {
       changeSettings({ threadColor: (settings.threadColor + 1) % count });
     });
   }
+  for (const range of document.querySelectorAll<HTMLInputElement>('[data-volume]')) {
+    range.addEventListener('input', () => {
+      changeSettings({ volume: Number(range.value) / 10 });
+      sfx.unlock();
+      sfx.uiToggle(true);
+    });
+  }
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-lingua]')) {
+    button.addEventListener('click', () => {
+      const next = LANGS[(LANGS.indexOf(currentLang()) + 1) % LANGS.length]!;
+      applyLang(next);
+      changeSettings({ lang: next });
+      showMenu();
+    });
+  }
+  // Cancellare i progressi chiede due tocchi: il primo cambia la scritta, il secondo (entro 4 s) cancella.
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-azzera]')) {
+    let armed = 0;
+    button.addEventListener('click', () => {
+      if (armed) {
+        clearTimeout(armed);
+        armed = 0;
+        button.classList.remove('armato');
+        button.textContent = t('imp.azzera');
+        eraseProgress();
+        return;
+      }
+      button.classList.add('armato');
+      button.textContent = t('imp.azzera.sicuro');
+      armed = window.setTimeout(() => {
+        armed = 0;
+        button.classList.remove('armato');
+        button.textContent = t('imp.azzera');
+      }, 4000);
+    });
+  }
   applySettings();
   canvas.addEventListener('click', () => {
+    if (mode === 'ending') setMode('won');
     if (mode === 'playing' && !touch.enabled && !document.pointerLockElement) {
       void Promise.resolve(canvas.requestPointerLock()).catch(() => {});
     }
@@ -669,6 +835,7 @@ async function main(): Promise<void> {
   });
   addEventListener('keydown', (e) => {
     if (e.code === 'Escape' && mode === 'playing' && !document.pointerLockElement) setMode('paused');
+    else if (e.code === 'Escape' && mode === 'end') setMode('title');
     // In pausa Invio riprende, anche senza aver scelto Riprendi con Tab (il focus sta sul cartellino).
     else if (e.code === 'Enter' && mode === 'paused' && !(document.activeElement instanceof HTMLButtonElement)) setMode('playing');
   });
@@ -702,7 +869,7 @@ async function main(): Promise<void> {
       renderer.setPixelRatio(ratio);
       fx.setSize(view.width, view.height);
     }
-    const t = now / 1000;
+    const time = now / 1000;
     input.poll();
     if (input.consume('pause')) {
       if (mode === 'playing') setMode('paused');
@@ -719,10 +886,12 @@ async function main(): Promise<void> {
       acc = 0;
     }
 
+    if (mode === 'ending') updateEnding(dt);
     const raw = input.takeLook(dt);
-    const look = mode === 'playing' ? raw : { x: mode === 'title' ? -dt * 0.15 : 0, y: 0 };
-    updateVisuals(dt, t);
-    const near = swing?.anchor ?? nearestAnchor(pos, stage.level.anchors, THREAD_RANGE);
+    // Nel titolo la camera gira piano attorno al rocchetto; nella festa finale gira attorno a Spool.
+    const look = mode === 'playing' ? raw : { x: mode === 'title' ? -dt * 0.15 : mode === 'ending' ? dt * 0.7 : 0, y: 0 };
+    updateVisuals(dt, time);
+    const near = mode === 'ending' ? null : (swing?.anchor ?? nearestAnchor(pos, stage.level.anchors, THREAD_RANGE));
     if (mode === 'playing' && input.consume('camera')) follow.recenter(facing);
     // La camera rientra da sola solo a terra: in aria e sul filo resta dov'è, per misurare il salto.
     const travel =
@@ -775,8 +944,15 @@ async function main(): Promise<void> {
 
 main().catch((err: unknown) => {
   console.error(err);
-  document.body.insertAdjacentHTML(
-    'beforeend',
-    '<p style="position:fixed;inset:auto 0 40%;text-align:center;font:600 18px system-ui">Il gioco non è partito: serve un browser con WebGL e WebAssembly.</p>',
-  );
+  const p = document.createElement('p');
+  p.style.cssText = 'position:fixed;inset:auto 0 40%;text-align:center;font:600 18px system-ui';
+  p.textContent = t('pagina.errore');
+  document.body.append(p);
 });
+
+/** Un elemento con classe e testo, per i pulsanti delle impostazioni. */
+function el(tag: string, text: string): HTMLElement {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}

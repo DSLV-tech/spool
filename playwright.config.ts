@@ -11,6 +11,8 @@ export default defineConfig({
     channel: 'chrome',
     headless: true,
     viewport: { width: 1280, height: 720 },
+    // I testi del collaudo sono in italiano: senza, il gioco sceglierebbe l'inglese del browser.
+    locale: 'it-IT',
   },
   webServer: {
     // --bypass-lock: può girare accanto a un `npm run dev` già aperto, su un'altra porta.

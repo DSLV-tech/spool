@@ -1,5 +1,9 @@
 import { applyArt, art } from './art';
 import { CardThreads } from './cardthread';
+import { t } from './i18n';
+import { KEY_ACTIONS, keyLabel, type KeyAction, type KeyMap } from './logic/keys';
+import type { GameSummary } from './logic/summary';
+import type { Key } from './logic/strings';
 
 const $ = <T extends HTMLElement>(id: string) => {
   const el = document.getElementById(id);
@@ -11,6 +15,13 @@ export const formatTime = (s: number): string => {
   const m = Math.floor(s / 60);
   const rest = Math.floor(s % 60);
   return `${m}:${String(rest).padStart(2, '0')}`;
+};
+
+/** Un cartellino delle statistiche (fine livello, fine gioco): etichetta, valore, ★ se è il massimo. */
+const statCell = ([label, value, perfect]: [string, string, boolean]): HTMLElement => {
+  const cell = el('div', perfect ? 'statistica perfetta' : 'statistica');
+  cell.append(el('dt', '', label), el('dd', '', value));
+  return cell;
 };
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] => {
@@ -29,12 +40,17 @@ export class Hud {
   readonly title = $('titolo');
   readonly pause = $('pausa');
   readonly win = $('vittoria');
+  readonly end = $('fine');
   readonly resumeButton = $<HTMLButtonElement>('riprendi');
   readonly restartButton = $<HTMLButtonElement>('ricomincia');
   readonly againButton = $<HTMLButtonElement>('ancora');
   readonly nextButton = $<HTMLButtonElement>('successivo');
   /** Pulsanti "Livelli" che riportano al menu (in pausa e a fine livello). */
   readonly menuButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-menu]')];
+  /** Pulsanti "Titoli di coda" (a fine gioco e nelle impostazioni del titolo, quando il gioco è finito). */
+  readonly creditsButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-titoli]')];
+  readonly resetKeysButton = $<HTMLButtonElement>('tasti-ripristina');
+  private readonly keyList = $('tasti');
   private readonly levels = $('livelli');
   private readonly threads = new CardThreads(this.levels);
   private readonly buttons = $('conta-bottoni');
@@ -68,14 +84,15 @@ export class Hud {
     }
   }
 
-  show(screen: 'title' | 'pause' | 'win' | 'none'): void {
+  show(screen: 'title' | 'pause' | 'win' | 'end' | 'none'): void {
     this.title.hidden = screen !== 'title';
     this.pause.hidden = screen !== 'pause';
     this.win.hidden = screen !== 'win';
-    this.root.hidden = screen === 'title';
+    this.end.hidden = screen !== 'end';
+    this.root.hidden = screen === 'title' || screen === 'end';
     // Il focus va al pannello della schermata, non a un pulsante: così Tab parte da lì, ma non compare l'anello
     // del focus su un pulsante che nessuno ha scelto (con Esc la pausa si apre da tastiera, e l'anello si vedeva).
-    const panel = { title: '.titolo-pannello', pause: '.cartellino-pausa', win: '.cartellino-vittoria', none: null }[screen];
+    const panel = { title: '.titolo-pannello', pause: '.cartellino-pausa', win: '.cartellino-vittoria', end: '.cartellino-fine', none: null }[screen];
     if (panel) document.querySelector<HTMLElement>(panel)?.focus({ preventScroll: true });
   }
 
@@ -101,7 +118,7 @@ export class Hud {
         text.append(
           el('span', 'scheda-nome', level.name),
           el('span', 'scheda-descrizione', level.blurb),
-          el('small', 'scheda-record', level.locked ? 'Finisci il livello prima' : level.record || 'Mai finito'),
+          el('small', 'scheda-record', level.locked ? t('scheda.bloccata') : level.record || t('scheda.mai')),
         );
         button.append(picture, text);
         button.addEventListener('click', () => choose(i));
@@ -145,9 +162,9 @@ export class Hud {
   /** Come sta andando la partita in corso, per la schermata di pausa. */
   setPauseStats(seconds: number, taken: number, total: number, falls: number): void {
     const stats: [string, string][] = [
-      ['Tempo', formatTime(seconds)],
-      ['Bottoni', `${taken} / ${total}`],
-      ['Cadute', String(falls)],
+      [t('stato.tempo'), formatTime(seconds)],
+      [t('stato.bottoni'), `${taken} / ${total}`],
+      [t('stato.cadute'), String(falls)],
     ];
     this.pauseStats.replaceChildren(
       ...stats.map(([label, value]) => {
@@ -180,18 +197,82 @@ export class Hud {
   /** Riepilogo a fine livello: quattro cartellini (tempo, medaglia, bottoni, cadute). */
   setSummary(seconds: number, taken: number, total: number, falls: number, medal: string, gold: boolean): void {
     const stats: [string, string, boolean][] = [
-      ['Tempo', formatTime(seconds), false],
-      ['Medaglia', medal, gold],
-      ['Bottoni', `${taken} / ${total}`, taken === total],
-      ['Cadute', String(falls), falls === 0],
+      [t('stato.tempo'), formatTime(seconds), false],
+      [t('stato.medaglia'), medal, gold],
+      [t('stato.bottoni'), `${taken} / ${total}`, taken === total],
+      [t('stato.cadute'), String(falls), falls === 0],
     ];
-    this.summary.replaceChildren(
-      ...stats.map(([label, value, perfect]) => {
-        const cell = el('div', perfect ? 'statistica perfetta' : 'statistica');
-        cell.append(el('dt', '', label), el('dd', '', value));
-        return cell;
-      }),
-    );
+    this.summary.replaceChildren(...stats.map(statCell));
+  }
+
+  /**
+   * I tasti nella guida dei comandi: ogni tasto è un pulsante che, toccato, aspetta il prossimo tasto
+   * (`waiting` è l'azione in attesa). Sotto, le righe fisse: mouse, frecce ed Esc, gamepad.
+   */
+  renderKeys(keys: KeyMap, names: Record<string, string>, waiting: KeyAction | null, pick: (action: KeyAction) => void): void {
+    const rows = KEY_ACTIONS.map((action) => {
+      const button = el('button', 'tasto-cambia', waiting === action ? t('tasto.premi') : keyLabel(keys[action], names));
+      button.setAttribute('aria-label', t('tasto.cambia', { azione: t(`tasto.${action}` as Key) }));
+      if (waiting === action) button.classList.add('in-attesa');
+      button.addEventListener('click', () => pick(action));
+      const dt = el('dt');
+      dt.append(button);
+      return [dt, el('dd', '', t(`tasto.${action}` as Key))];
+    });
+    const fixed: [string, string][] = [
+      [names.mouse ?? 'Mouse', t('tasto.mouse')],
+      ['← ↑ → ↓', t('tasto.frecce')],
+      ['Gamepad', t('tasto.gamepad')],
+    ];
+    const fixedRows = fixed.map(([key, what]) => {
+      const dt = el('dt');
+      dt.append(el('kbd', '', key));
+      return [dt, el('dd', '', what)];
+    });
+    this.keyList.replaceChildren(...rows.flat(), ...fixedRows.flat());
+    if (waiting) this.keyList.querySelector<HTMLButtonElement>('.in-attesa')?.focus();
+  }
+
+  /** Riepilogo di tutta la partita: una riga per livello, i totali, e i titoli di coda che scorrono. */
+  renderEnd(summary: GameSummary, levelNames: string[], medalName: (m: GameSummary['levels'][number]['medal']) => string): void {
+    const head = el('tr');
+    for (const label of [t('fine.livello'), t('stato.tempo'), t('stato.medaglia'), t('stato.bottoni'), '★']) head.append(el('th', '', label));
+    const rows = summary.levels.map((l, i) => {
+      const row = el('tr', l.medal ? `medaglia-${l.medal}` : '');
+      const buttons = l.buttonsTotal > 0 ? `${l.buttons} / ${l.buttonsTotal}` : String(l.buttons);
+      row.append(
+        el('th', '', `${i + 1} · ${levelNames[i] ?? ''}`),
+        el('td', '', l.time === null ? t('fine.nessuna') : formatTime(l.time)),
+        el('td', 'fine-medaglia', medalName(l.medal)),
+        el('td', '', buttons),
+        el('td', l.secret ? 'fine-segreto preso' : 'fine-segreto', l.secret ? '●' : '○'),
+      );
+      return row;
+    });
+    const thead = el('thead');
+    thead.append(head);
+    const tbody = el('tbody');
+    tbody.append(...rows);
+    $('fine-tabella').replaceChildren(thead, tbody);
+    const medals = [summary.medals.oro, summary.medals.argento, summary.medals.bronzo].join(' · ');
+    const totals: [string, string, boolean][] = [
+      [t('fine.totale'), summary.totalTime === null ? t('fine.nessuna') : formatTime(summary.totalTime), false],
+      [t('fine.medaglie'), medals, summary.medals.oro === summary.levels.length],
+      [t('fine.segreti'), `${summary.secrets} / ${summary.levels.length}`, summary.secrets === summary.levels.length],
+      [
+        t('fine.bottoni'),
+        summary.buttonsTotal > 0 ? `${summary.buttons} / ${summary.buttonsTotal}` : String(summary.buttons),
+        summary.buttonsTotal > 0 && summary.buttons === summary.buttonsTotal,
+      ],
+    ];
+    $('fine-totali').replaceChildren(...totals.map(statCell));
+    const credits = Array.from({ length: 10 }, (_, i) => el(i === 0 ? 'h3' : 'p', '', t(`titoli.${i + 1}` as Key)));
+    // Il rullo riparte da sotto a ogni apertura.
+    const roll = $('titoli-rullo');
+    roll.replaceChildren(...credits);
+    roll.classList.remove('scorre');
+    void roll.offsetWidth;
+    roll.classList.add('scorre');
   }
 
   /** Il suggerimento arriva come "Tasto · azione   ·   Tasto · azione": il tasto diventa un tasto disegnato. */

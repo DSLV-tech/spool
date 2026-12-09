@@ -1,16 +1,32 @@
+import { DEFAULT_KEYS, parseKeys, type KeyMap } from './keys';
+import { LANGS, type Lang } from './strings';
+
 /** Impostazioni salvate nel browser, separate dai record. Un dato rovinato torna ai valori predefiniti. */
 export interface Settings {
   /** Sfocatura dello sfondo: è l'effetto più caro, chi ha una GPU debole la spegne. */
   depthOfField: boolean;
   /** Il fantasma del giro più veloce. */
   ghost: boolean;
-  /** La musica di sottofondo (gli effetti restano). */
+  /** La musica di sottofondo. */
   music: boolean;
+  /** Gli effetti sonori del gioco e delle schermate. */
+  effects: boolean;
+  /** Volume generale, da 0 a 1 a decimi. */
+  volume: number;
   /** La camera torna da sola alle spalle di Spool mentre cammina (`src/logic/camera.ts`). */
   autoCamera: boolean;
+  /** Aiuto per chi si blocca: salto più permissivo (`ASSIST_MOVE`) e tarme spente. */
+  assist: boolean;
   /** Indice in `THREAD_COLORS` del colore di Spool e del suo filo. */
   threadColor: number;
+  /** Lingua dei testi; null finché non la si sceglie: vale quella del browser. */
+  lang: Lang | null;
+  keys: KeyMap;
 }
+
+/** Gli interruttori sì/no, nell'ordine in cui compaiono nelle impostazioni. */
+export const SWITCHES = ['music', 'effects', 'ghost', 'autoCamera', 'depthOfField', 'assist'] as const;
+export type Switch = (typeof SWITCHES)[number];
 
 /** Colori del filo: il primo c'è sempre, gli altri si sbloccano uno per ogni bottone d'oro trovato. */
 export const THREAD_COLORS = [
@@ -26,7 +42,18 @@ export const THREAD_COLORS = [
 /** Tiene il vecchio nome del gioco (Rocchetto), come le chiavi del salvataggio. */
 export const SETTINGS_KEY = 'rocchetto.impostazioni.v1';
 
-export const defaultSettings = (): Settings => ({ depthOfField: true, ghost: true, music: true, autoCamera: true, threadColor: 0 });
+export const defaultSettings = (): Settings => ({
+  depthOfField: true,
+  ghost: true,
+  music: true,
+  effects: true,
+  volume: 1,
+  autoCamera: true,
+  assist: false,
+  threadColor: 0,
+  lang: null,
+  keys: { ...DEFAULT_KEYS },
+});
 
 export function readSettings(storage: Pick<Storage, 'getItem'>): Settings {
   const settings = defaultSettings();
@@ -34,7 +61,7 @@ export function readSettings(storage: Pick<Storage, 'getItem'>): Settings {
     const data: unknown = JSON.parse(storage.getItem(SETTINGS_KEY) ?? 'null');
     if (typeof data === 'object' && data !== null) {
       const d = data as Record<string, unknown>;
-      for (const key of ['depthOfField', 'ghost', 'music', 'autoCamera'] as const) {
+      for (const key of SWITCHES) {
         const value = d[key];
         if (typeof value === 'boolean') settings[key] = value;
       }
@@ -42,6 +69,9 @@ export function readSettings(storage: Pick<Storage, 'getItem'>): Settings {
       if (typeof color === 'number' && Number.isInteger(color) && color >= 0 && color < THREAD_COLORS.length) {
         settings.threadColor = color;
       }
+      if (typeof d.volume === 'number' && d.volume >= 0 && d.volume <= 1) settings.volume = Math.round(d.volume * 10) / 10;
+      if (LANGS.includes(d.lang as Lang)) settings.lang = d.lang as Lang;
+      if ('keys' in d) settings.keys = parseKeys(d.keys);
     }
   } catch {
     // JSON rovinato: valori predefiniti.

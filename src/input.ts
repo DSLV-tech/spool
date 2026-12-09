@@ -1,12 +1,10 @@
+import { DEFAULT_KEYS, type KeyMap } from './logic/keys';
+
 export type Action = 'jump' | 'thread' | 'respawn' | 'pause' | 'camera';
 
-const KEY_ACTIONS: Record<string, Action> = {
-  Space: 'jump',
-  KeyE: 'thread',
-  KeyR: 'respawn',
-  KeyQ: 'camera',
-};
-const GAME_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+/** Le azioni a pressione singola che hanno un tasto riassegnabile (le altre sono tenute: movimento e corsa). */
+const PRESS_ACTIONS = ['jump', 'thread', 'respawn', 'camera'] as const;
+const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
 // Mappa standard dei gamepad: 0 = A, 2 = X, 3 = Y, 4 = LB, 7 = RT, 9 = Start, 11 = clic dello stick destro.
 const PAD_ACTIONS: Array<[number, Action]> = [
@@ -40,13 +38,25 @@ export class Input {
   private touchJump = false;
   private touchLookX = 0;
   private touchLookY = 0;
+  private keymap: KeyMap = { ...DEFAULT_KEYS };
+  /** Chi aspetta il prossimo tasto per riassegnarlo (le impostazioni dei comandi): quel tasto non gioca. */
+  private capture: ((code: string) => void) | null = null;
 
   constructor(private readonly lockTarget: HTMLElement) {
     addEventListener('keydown', (e) => {
-      if (GAME_KEYS.has(e.code)) e.preventDefault();
+      if (this.capture) {
+        e.preventDefault();
+        e.stopPropagation();
+        const take = this.capture;
+        this.capture = null;
+        take(e.code);
+        return;
+      }
+      // Frecce e salto non devono far scorrere la pagina.
+      if (ARROWS.has(e.code) || e.code === this.keymap.jump) e.preventDefault();
       if (e.repeat) return;
       this.keys.add(e.code);
-      const action = KEY_ACTIONS[e.code];
+      const action = PRESS_ACTIONS.find((a) => this.keymap[a] === e.code);
       if (action) this.pressed.add(action);
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -59,6 +69,16 @@ export class Input {
     addEventListener('mousedown', (e) => {
       if (document.pointerLockElement === this.lockTarget && e.button === 0) this.pressed.add('thread');
     });
+  }
+
+  setKeys(keys: KeyMap): void {
+    this.keymap = { ...keys };
+    this.keys.clear();
+  }
+
+  /** Il prossimo tasto premuto va a `take` invece che al gioco; `null` smette di aspettarlo. */
+  captureNextKey(take: ((code: string) => void) | null): void {
+    this.capture = take;
   }
 
   /** Da chiamare una volta per frame: legge il primo gamepad collegato. */
@@ -84,8 +104,12 @@ export class Input {
   /** Direzione voluta: x a destra, y in avanti, lunghezza al massimo 1. */
   move(): { x: number; y: number } {
     const k = (code: string) => (this.keys.has(code) ? 1 : 0);
-    let x = k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft') + this.padMove.x + this.touchMove.x;
-    let y = k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown') + this.padMove.y + this.touchMove.y;
+    const m = this.keymap;
+    // Un tasto vale una volta sola anche se si tengono giù sia la lettera sia la freccia.
+    const dx = Math.min(1, k(m.right) + k('ArrowRight')) - Math.min(1, k(m.left) + k('ArrowLeft'));
+    const dy = Math.min(1, k(m.forward) + k('ArrowUp')) - Math.min(1, k(m.back) + k('ArrowDown'));
+    let x = dx + this.padMove.x + this.touchMove.x;
+    let y = dy + this.padMove.y + this.touchMove.y;
     const l = Math.hypot(x, y);
     if (l > 1) {
       x /= l;
@@ -95,11 +119,13 @@ export class Input {
   }
 
   jumpHeld(): boolean {
-    return this.keys.has('Space') || this.padJump || this.touchJump;
+    return this.keys.has(this.keymap.jump) || this.padJump || this.touchJump;
   }
 
   runHeld(): boolean {
-    return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.padRun || this.touchRun;
+    // Col tasto di partenza (Maiusc sinistro) vale anche il destro.
+    const shift = this.keymap.run === 'ShiftLeft' && this.keys.has('ShiftRight');
+    return this.keys.has(this.keymap.run) || shift || this.padRun || this.touchRun;
   }
 
   consume(action: Action): boolean {

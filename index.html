@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <canvas id="scena" aria-label="Il gioco"></canvas>
+    <canvas id="scena" aria-label="Il gioco" data-t-aria="pagina.gioco"></canvas>
 
     <div id="hud" hidden>
       <!-- I bottoni presi finiscono in una scatolina di latta; il tempo scorre su un metro a nastro. -->
@@ -33,7 +33,7 @@
           <span class="metro-cassa" aria-hidden="true"></span>
         </div>
       </div>
-      <div class="hud-suggerimento" id="suggerimento" hidden><span class="suggerimento-voce"><kbd>E</kbd>lancia il filo</span></div>
+      <div class="hud-suggerimento" id="suggerimento" hidden></div>
       <div class="hud-avviso" id="avviso" aria-live="polite"></div>
 
       <!-- Comandi per il tocco: si vedono solo giocando col dito (classe `modo-tocco` sul documento). -->
@@ -41,13 +41,13 @@
         <div class="zona-tocco" id="zona-tocco"></div>
         <div class="levetta" id="levetta" hidden><div class="pomello" id="pomello"></div></div>
         <div class="tocco-alto">
-          <button class="tasto-tocco piccolo" data-tocco="camera" aria-label="Rimetti la camera dietro Spool">◉</button>
-          <button class="tasto-tocco piccolo" data-tocco="respawn" aria-label="Torna all'ultimo ditale">↺</button>
-          <button class="tasto-tocco piccolo" data-tocco="pause" aria-label="Pausa">❚❚</button>
+          <button class="tasto-tocco piccolo" data-tocco="camera" aria-label="Rimetti la camera dietro Spool" data-t-aria="tocco.camera">◉</button>
+          <button class="tasto-tocco piccolo" data-tocco="respawn" aria-label="Torna all'ultimo ditale" data-t-aria="tocco.respawn">↺</button>
+          <button class="tasto-tocco piccolo" data-tocco="pause" aria-label="Pausa" data-t-aria="tocco.pausa">❚❚</button>
         </div>
         <div class="tocco-azioni">
-          <button class="tasto-tocco filo" id="tasto-filo" data-tocco="thread">Filo</button>
-          <button class="tasto-tocco salta" data-tocco="jump">Salta</button>
+          <button class="tasto-tocco filo" id="tasto-filo" data-tocco="thread" data-t="tocco.filo">Filo</button>
+          <button class="tasto-tocco salta" data-tocco="jump" data-t="tocco.salta">Salta</button>
         </div>
       </div>
     </div>
@@ -57,41 +57,43 @@
       <div class="titolo-pannello" tabindex="-1">
         <header class="marchio">
           <h1 class="logo"><img src="/src/img/logo.webp" alt="Spool" width="900" height="479" decoding="async"></h1>
-          <p class="sottotitolo">Un rocchetto di filo nella sartoria gigante. Raggiungi il ditale d'oro.</p>
+          <p class="sottotitolo" data-t="sottotitolo">Un rocchetto di filo nella sartoria gigante. Raggiungi il ditale d'oro.</p>
         </header>
-        <div id="livelli" class="livelli" aria-label="Livelli"><button class="scheda-livello" disabled>Caricamento…</button></div>
+        <div id="livelli" class="livelli" aria-label="Livelli" data-t-aria="livelli"><button class="scheda-livello" disabled data-t="caricamento">Caricamento…</button></div>
         <!-- Due linguette uguali: aprono sotto di sé i comandi o le impostazioni (una per volta, vedi Hud). -->
         <div class="titolo-piede">
           <div class="linguette">
-            <button class="linguetta" aria-expanded="false" aria-controls="guida">Comandi</button>
-            <button class="linguetta" aria-expanded="false" aria-controls="impostazioni-titolo">Impostazioni</button>
+            <button class="linguetta" aria-expanded="false" aria-controls="guida" data-t="comandi">Comandi</button>
+            <button class="linguetta" aria-expanded="false" aria-controls="impostazioni-titolo" data-t="impostazioni">Impostazioni</button>
           </div>
           <div class="guida" id="guida" hidden>
-            <dl class="comandi comandi-tastiera">
-              <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>muoviti (anche le frecce)</dd>
-              <dt><kbd>Mouse</kbd></dt><dd>gira la camera</dd>
-              <dt><kbd>Spazio</kbd></dt><dd>salta (tieni premuto: più in alto)</dd>
-              <dt><kbd>Maiusc</kbd></dt><dd>corri</dd>
-              <dt><kbd>E</kbd><kbd>clic</kbd></dt><dd>lancia o stacca il filo dagli spilli</dd>
-              <dt><kbd>Q</kbd></dt><dd>rimetti la camera dietro Spool</dd>
-              <dt><kbd>R</kbd></dt><dd>torna all'ultimo ditale</dd>
-              <dt><kbd>Gamepad</kbd></dt><dd>A salta · X filo · RT corri · LB camera dietro</dd>
-            </dl>
+            <!-- Tasti riassegnabili: le righe le scrive Hud.renderKeys. -->
+            <div class="comandi-tastiera">
+              <dl class="comandi" id="tasti"></dl>
+              <p class="tasti-piede"><span data-t="tasto.spiega">Tocca un tasto per cambiarlo.</span> <button class="tasti-ripristina" id="tasti-ripristina" data-t="tasto.ripristina">Tasti come in origine</button></p>
+            </div>
             <dl class="comandi comandi-tocco">
-              <dt>Pollice a sinistra</dt><dd>muoviti; fino al bordo corri</dd>
-              <dt>Dito a destra</dt><dd>gira la camera</dd>
-              <dt>Salta</dt><dd>salta (tieni premuto: più in alto)</dd>
-              <dt>Filo</dt><dd>lancia o stacca il filo dagli spilli</dd>
-              <dt>◉</dt><dd>rimetti la camera dietro Spool</dd>
-              <dt>↺</dt><dd>torna all'ultimo ditale</dd>
+              <dt data-t="tocco.sinistra">Pollice a sinistra</dt><dd data-t="tocco.sinistra.fa">muoviti; fino al bordo corri</dd>
+              <dt data-t="tocco.destra">Dito a destra</dt><dd data-t="tocco.destra.fa">gira la camera</dd>
+              <dt data-t="tocco.salta">Salta</dt><dd data-t="tocco.salta.fa">salta (tieni premuto: più in alto)</dd>
+              <dt data-t="tocco.filo">Filo</dt><dd data-t="tocco.filo.fa">lancia o stacca il filo dagli spilli</dd>
+              <dt>◉</dt><dd data-t="tocco.camera.fa">rimetti la camera dietro Spool</dd>
+              <dt>↺</dt><dd data-t="tocco.respawn.fa">torna all'ultimo ditale</dd>
             </dl>
           </div>
           <div class="impostazioni" id="impostazioni-titolo" hidden>
-            <button class="interruttore" data-impostazione="music" aria-pressed="true">Musica</button>
-            <button class="interruttore" data-impostazione="ghost" aria-pressed="true">Fantasma</button>
-            <button class="interruttore" data-impostazione="autoCamera" aria-pressed="true">Camera automatica</button>
-            <button class="interruttore" data-impostazione="depthOfField" aria-pressed="true">Sfondo sfocato</button>
+            <!-- Interruttori e cursore li riempie applySettings in main.ts, nella lingua scelta. -->
+            <button class="interruttore" data-impostazione="music" aria-pressed="true"></button>
+            <button class="interruttore" data-impostazione="effects" aria-pressed="true"></button>
+            <button class="interruttore" data-impostazione="ghost" aria-pressed="true"></button>
+            <button class="interruttore" data-impostazione="autoCamera" aria-pressed="true"></button>
+            <button class="interruttore" data-impostazione="depthOfField" aria-pressed="true"></button>
+            <button class="interruttore" data-impostazione="assist" aria-pressed="false"></button>
+            <label class="volume"><span data-t="imp.volume">Volume</span><input type="range" min="0" max="10" step="1" value="10" data-volume></label>
             <button class="bottone secondario piccolo colore-filo" data-colore-filo>Filo: rosso</button>
+            <button class="bottone secondario piccolo" data-lingua data-t="imp.lingua">Lingua: Italiano</button>
+            <button class="bottone secondario piccolo" data-titoli hidden data-t="imp.titoli">Titoli di coda</button>
+            <button class="bottone tenue piccolo azzera" data-azzera data-t="imp.azzera">Cancella i progressi</button>
           </div>
         </div>
       </div>
@@ -102,23 +104,26 @@
         <div class="pausa-testa">
           <span class="pausa-arte" id="pausa-arte" aria-hidden="true"><span class="scheda-numero" id="pausa-numero">1</span></span>
           <div class="pausa-titoli">
-            <p class="pausa-occhiello">In pausa</p>
+            <p class="pausa-occhiello" data-t="pausa.occhiello">In pausa</p>
             <h2 id="pausa-livello">La sartoria</h2>
           </div>
         </div>
         <dl class="pausa-stato" id="pausa-stato"></dl>
         <div class="pausa-azioni">
-          <button id="riprendi" class="bottone"><svg class="icona" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg><span>Riprendi</span></button>
-          <button id="ricomincia" class="bottone tenue"><svg class="icona" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M4 3.5v5h5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Ricomincia</span></button>
-          <button class="bottone tenue" data-menu><svg class="icona" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="4.5" cy="6.5" r="1.6" fill="currentColor"/><circle cx="4.5" cy="12" r="1.6" fill="currentColor"/><circle cx="4.5" cy="17.5" r="1.6" fill="currentColor"/></svg><span>Livelli</span></button>
+          <button id="riprendi" class="bottone"><svg class="icona" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg><span data-t="pausa.riprendi">Riprendi</span></button>
+          <button id="ricomincia" class="bottone tenue"><svg class="icona" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M4 3.5v5h5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-t="pausa.ricomincia">Ricomincia</span></button>
+          <button class="bottone tenue" data-menu><svg class="icona" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="4.5" cy="6.5" r="1.6" fill="currentColor"/><circle cx="4.5" cy="12" r="1.6" fill="currentColor"/><circle cx="4.5" cy="17.5" r="1.6" fill="currentColor"/></svg><span data-t="livelli">Livelli</span></button>
         </div>
         <section class="pausa-impostazioni" aria-labelledby="pausa-impostazioni-titolo">
-          <h3 class="pausa-sezione" id="pausa-impostazioni-titolo">Impostazioni</h3>
+          <h3 class="pausa-sezione" id="pausa-impostazioni-titolo" data-t="impostazioni">Impostazioni</h3>
           <div class="pausa-lista">
-            <button class="interruttore" data-impostazione="music" aria-pressed="true">Musica</button>
-            <button class="interruttore" data-impostazione="ghost" aria-pressed="true">Fantasma</button>
-            <button class="interruttore" data-impostazione="autoCamera" aria-pressed="true">Camera automatica</button>
-            <button class="interruttore" data-impostazione="depthOfField" aria-pressed="true">Sfondo sfocato</button>
+            <button class="interruttore" data-impostazione="music" aria-pressed="true"></button>
+            <button class="interruttore" data-impostazione="effects" aria-pressed="true"></button>
+            <button class="interruttore" data-impostazione="ghost" aria-pressed="true"></button>
+            <button class="interruttore" data-impostazione="autoCamera" aria-pressed="true"></button>
+            <button class="interruttore" data-impostazione="depthOfField" aria-pressed="true"></button>
+            <button class="interruttore" data-impostazione="assist" aria-pressed="false"></button>
+            <label class="volume"><span data-t="imp.volume">Volume</span><input type="range" min="0" max="10" step="1" value="10" data-volume></label>
           </div>
         </section>
       </div>
@@ -132,9 +137,24 @@
         <dl class="statistiche" id="riepilogo"></dl>
         <p class="record" id="record-fine"></p>
         <div class="azioni">
-          <button id="successivo" class="bottone">Livello successivo</button>
-          <button id="ancora" class="bottone secondario">Gioca ancora</button>
-          <button class="bottone secondario" data-menu>Livelli</button>
+          <button id="successivo" class="bottone" data-t="vittoria.successivo">Livello successivo</button>
+          <button id="titoli" class="bottone" data-titoli hidden data-t="imp.titoli">Titoli di coda</button>
+          <button id="ancora" class="bottone secondario" data-t="vittoria.ancora">Gioca ancora</button>
+          <button class="bottone secondario" data-menu data-t="livelli">Livelli</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Fine del gioco: il riepilogo di tutta la partita e i titoli di coda che scorrono. -->
+    <section class="schermata" id="fine" hidden>
+      <div class="cartellino cartellino-fine" role="dialog" aria-labelledby="fine-titolo" tabindex="-1">
+        <p class="pausa-occhiello" data-t="fine.occhiello">Fine</p>
+        <h2 id="fine-titolo" data-t="fine.titolo">Il viaggio di Spool</h2>
+        <table class="fine-tabella" id="fine-tabella"></table>
+        <dl class="statistiche" id="fine-totali"></dl>
+        <div class="titoli-coda" id="titoli-coda"><div class="titoli-rullo" id="titoli-rullo"></div></div>
+        <div class="azioni">
+          <button class="bottone" data-menu data-t="fine.chiudi">Torna ai livelli</button>
         </div>
       </div>
     </section>

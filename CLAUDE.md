@@ -29,7 +29,7 @@ L'immagine di concept (fatta con Gemini) è `docs/concept-v1.png`; lo stack è d
 ```bash
 npm install
 npm run dev          # Vite su http://localhost:5173 (nella sessione originale: porta 5179)
-npm test             # Vitest: logica pura (movimento, pendolo, vapore, scia, salvataggio, impostazioni, risoluzione, ascensore, unione degli oggetti, levetta, spinta fuori dai pezzi mobili, fantasma, medaglie, musica, bottoni d'oro) — 50 test
+npm test             # Vitest: logica pura (movimento, pendolo, vapore, scia, salvataggio, impostazioni, tasti, lingue, riepilogo, risoluzione, ascensore, unione degli oggetti, levetta, spinta fuori dai pezzi mobili, fantasma, medaglie, musica, bottoni d'oro) — 61 test
 npm run test:e2e     # Playwright: il bot gioca i 6 livelli in fila — webServer su porta 5180
 npm run build        # tsc --noEmit + vite build in dist/
 npm run models       # Blender headless: rigenera public/models/props.glb e i render in blender/renders/
@@ -76,9 +76,15 @@ Provato anche a mano.
 - `src/logic/ghost.ts` — fantasma del giro più veloce: posizioni a 10 Hz in centimetri, chiave
   `rocchetto.fantasmi.v1` (un minuto ≈ 8 kB). Si salva la strada, non i comandi: resta valido anche se la
   fisica cambia. Il modello è `buildGhost` in `src/player.ts`.
-- `src/logic/settings.ts` — impostazioni (sfocatura, musica, fantasma, camera automatica, colore del filo), chiave
-  `rocchetto.impostazioni.v1`. I pulsanti in `index.html` hanno `data-impostazione="<chiave>"` o
-  `data-colore-filo`; `applySettings` in `main.ts` li aggiorna tutti.
+- `src/logic/settings.ts` — impostazioni (sfocatura, musica, effetti, volume, fantasma, camera automatica, aiuto,
+  colore del filo, lingua, tasti), chiave `rocchetto.impostazioni.v1`. Gli interruttori sono in `SWITCHES`; i pulsanti
+  in `index.html` hanno `data-impostazione="<chiave>"`, `data-volume`, `data-colore-filo`, `data-lingua`, `data-azzera`,
+  `data-titoli`; `applySettings` in `main.ts` li aggiorna tutti. Tasti riassegnabili in `src/logic/keys.ts`.
+- **Lingue** (`src/logic/strings.ts`, `src/i18n.ts`): ogni testo visibile passa da `t('chiave')` o da `data-t` /
+  `data-t-aria` nella pagina; i nomi dei livelli sono `{ it, en }` in `LEVELS` (`local()`). **Un testo nuovo va in
+  tutte e due le lingue.** L'e2e forza `locale: 'it-IT'`.
+- **Fine del gioco**: dopo l'ultimo livello il modo `ending` (festa attorno al ditale, 4,5 s), poi la vittoria con
+  "Titoli di coda" → schermata `#fine` (riepilogo di `src/logic/summary.ts` e titoli che scorrono).
 - **Bottoni d'oro**: uno per livello (`Builder.secret`, `level.secret`), fuori dalla strada del bot e fuori dal
   conto dei bottoni. Si salvano appena presi (`recordSecret`, campo `secret` del record); ognuno sblocca un
   colore del filo (`THREAD_COLORS`, `unlockedColors`). Dove stanno: L1 dietro la partenza, L2 sulla punta del

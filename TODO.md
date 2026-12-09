@@ -203,19 +203,35 @@ non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di dis
 In ordine di importanza. Le prove a mano dei livelli 4, 5 e 6 sono già sopra, nella sezione "Gioco".
 
 ### Finale
-- [ ] Un momento in cui Spool prende il ditale d'oro: una piccola scena dopo l'ultimo livello, o almeno
-      l'illustrazione della fine del gioco (voce sopra) al posto di quella della vittoria
-- [ ] Titoli di coda
-- [ ] Riepilogo di tutto il gioco a fine partita: medaglie prese, bottoni d'oro trovati su sei, tempo totale
+- [x] Un momento in cui Spool prende il ditale d'oro: a fine dell'ultimo livello 4,5 s di festa (modo `ending`
+      in `main.ts`): il ditale vola sopra la testa di Spool che saltella guardando la camera, scintille d'oro,
+      fanfara (`Sfx.fanfare`). Un tasto o un clic la salta. Il bot la conta come traguardo.
+- [ ] L'illustrazione della fine del gioco: basta mettere `src/img/fine.webp` (`toWeb`, come la vittoria) e la
+      vittoria finale la usa da sola (`--arte-fine`, classe `vittoria-finale`). Da fare col Gemini web
+- [x] Titoli di coda (`#fine`): scorrono in una finestrella, fermi con `prefers-reduced-motion`; musica del finale.
+      Si aprono dalla vittoria finale e, a gioco finito, dalle impostazioni del titolo. Esc torna ai livelli
+- [x] Riepilogo di tutto il gioco nella stessa schermata (`src/logic/summary.ts`): per livello tempo, medaglia,
+      bottoni e bottone d'oro; totali di tempo, medaglie, bottoni d'oro e bottoni. Il record ora salva anche quanti
+      bottoni ha il livello (`buttonsTotal`): i traguardi di prima mostrano solo i bottoni presi finché non si rigioca
 
 ### Opzioni e accessibilità
-- [ ] Interruttore per gli effetti sonori (oggi c'è solo la musica) e volume regolabile
-- [ ] Tasti riassegnabili
-- [ ] Azzerare il salvataggio dal gioco (oggi serve svuotare il localStorage)
-- [ ] Un aiuto per chi si blocca: salto più permissivo, o un'opzione "senza tarme" nel finale
+- [x] Interruttore "Effetti sonori" (gioco e schermate, nodo `effects` in `Sfx`) e cursore del volume generale,
+      nel titolo e in pausa
+- [x] Tasti riassegnabili (`src/logic/keys.ts`): nella guida dei comandi ogni tasto è un pulsante; un tasto già usato
+      scambia le due azioni, Esc annulla, frecce ed Esc restano fissi. Salvati come `KeyboardEvent.code`. I suggerimenti
+      in gioco mostrano i tasti scelti. Gamepad e tocco non si riassegnano
+- [x] "Cancella i progressi" nelle impostazioni del titolo (due tocchi): record, livelli sbloccati, fantasmi e colore del
+      filo; le altre impostazioni restano
+- [x] Interruttore "Aiuto": coyote time 0,28 s, buffer 0,25 s, più controllo in aria (`ASSIST_MOVE`) e niente tarme.
+      Le medaglie valgono lo stesso
+- [ ] Provare a mano l'aiuto: basta, o serve anche altro (ripartenze più vicine)?
 
 ### Lingua
-- [ ] Versione inglese (i testi sono pochi: menu, HUD, avvisi, schermate)
+- [x] Versione inglese: testi in `src/logic/strings.ts` (l'inglese deve avere tutte le chiavi, lo controlla il tipo e un
+      test anche i segnaposto), nella pagina `data-t` / `data-t-aria`, nomi dei livelli in `LEVELS` come `{ it, en }`.
+      Italiano a chi ha il browser in italiano, inglese agli altri; pulsante "Lingua" nelle impostazioni.
+      L'e2e gira con `locale: 'it-IT'`
+- [ ] Far rileggere l'inglese a qualcuno di madrelingua
 
 ### Prove sui dispositivi
 - [ ] L'app installata su un telefono vero, Android e iPhone (Condividi → Aggiungi a Home): mai provata

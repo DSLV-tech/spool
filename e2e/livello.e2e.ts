@@ -4,14 +4,14 @@ import type { BotReport } from '../src/dev/bot';
 type DevWindow = Window & { __spool?: { bot(level: number): BotReport } };
 
 /** Il bot gioca il livello e deve arrivare al ditale d'oro con tutti i bottoni, senza cadute. */
-async function playLevel(page: Page, level: number, heading = "Ditale d'oro!"): Promise<void> {
+async function playLevel(page: Page, level: number, heading = "Ditale d'oro!", wait = 5_000): Promise<void> {
   const report = await page.evaluate((i) => (window as DevWindow).__spool!.bot(i), level);
   const diary = report.log.join('\n');
   expect(report.failedAt, diary).toBeNull();
   expect(report.finished, diary).toBe(true);
   expect(report.falls, diary).toBe(0);
   expect(report.missing, diary).toEqual([]);
-  await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+  await expect(page.getByRole('heading', { name: heading })).toBeVisible({ timeout: wait });
 }
 
 test('il bot finisce i sei livelli, e ognuno sblocca il successivo', async ({ page }) => {
@@ -50,11 +50,17 @@ test('il bot finisce i sei livelli, e ognuno sblocca il successivo', async ({ pa
   await expect(page.getByRole('button', { name: 'Livello successivo' })).toBeVisible();
   await expect(page.locator('#fine-gioco')).toBeHidden();
 
-  await playLevel(page, 5, "Il ditale d'oro è tuo!");
+  // L'ultimo livello: prima la festa attorno al ditale (4,5 s), poi la vittoria.
+  await playLevel(page, 5, "Il ditale d'oro è tuo!", 15_000);
   await expect(page.locator('#fine-gioco')).toContainText('Spool ha attraversato tutta la sartoria');
-  // Era l'ultimo livello: niente "Livello successivo". Dal menu, tutti i livelli hanno un record.
+  // Era l'ultimo livello: niente "Livello successivo", ma i titoli di coda con il riepilogo della partita.
   await expect(page.getByRole('button', { name: 'Livello successivo' })).toBeHidden();
-  await page.locator('#vittoria').getByRole('button', { name: 'Livelli' }).click();
+  await page.locator('#vittoria').getByRole('button', { name: 'Titoli di coda' }).click();
+  await expect(page.getByRole('heading', { name: 'Il viaggio di Spool' })).toBeVisible();
+  await expect(page.locator('#fine-tabella tbody tr')).toHaveCount(6);
+  await expect(page.locator('#fine-totali')).toContainText('Tempo totale');
+  await page.getByRole('button', { name: 'Torna ai livelli' }).click();
+  // Dal menu, tutti i livelli hanno un record.
   for (const level of [first, second, third, fourth, fifth, sixth]) {
     await expect(level).toBeEnabled();
     await expect(level).toContainText('Record');

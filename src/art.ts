@@ -9,9 +9,9 @@ export function art(name: string): string | null {
   return files[`./img/${name}.webp`] ?? null;
 }
 
-/** Mette le illustrazioni che ci sono nelle variabili CSS (`--arte-titolo`, `--arte-vittoria`). */
+/** Mette le illustrazioni che ci sono nelle variabili CSS (`--arte-titolo`, `--arte-vittoria`, `--arte-fine`). */
 export function applyArt(root: HTMLElement): void {
-  for (const name of ['titolo', 'vittoria']) {
+  for (const name of ['titolo', 'vittoria', 'fine']) {
     const url = art(name);
     if (url) root.style.setProperty(`--arte-${name}`, `url("${url}")`);
   }

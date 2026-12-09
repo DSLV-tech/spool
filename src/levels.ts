@@ -3,6 +3,7 @@ import type RAPIER from '@dimforge/rapier3d';
 import { Builder, circleFlight, lineFlight, mannequinRadius, MANNEQUIN_TOP, swing, TABLE_Y, type Level } from './level';
 import { liftWave, type LiftTiming } from './logic/lift';
 import type { MedalTimes } from './logic/medals';
+import type { Text } from './logic/strings';
 import type { Props } from './props';
 import { threadTexture } from './textures';
 
@@ -526,21 +527,51 @@ function finale(b: Builder): void {
 }
 
 export interface LevelDef {
-  name: string;
+  name: Text;
   /** Una riga per la scheda del livello nel menu. */
-  blurb: string;
+  blurb: Text;
   /** Secondi per oro, argento e bronzo (il bot ci mette 39, 58, 42, 35, 28,5 e 44,7 s). */
   medals: MedalTimes;
   build(b: Builder): void;
 }
 
 export const LEVELS: LevelDef[] = [
-  { name: 'La sartoria', blurb: 'Rocchetti, metro a nastro e spilli', medals: [50, 65, 100], build: sartoria },
-  { name: 'La macchina da cucire', blurb: "L'ago, la stoffa e il bottone-ascensore", medals: [75, 95, 150], build: macchina },
-  { name: "L'asse da stiro", blurb: 'Il ferro caldo, il vapore e le mollette', medals: [55, 70, 105], build: stiro },
-  { name: 'La scatola da cucito', blurb: 'Scomparti, gomitoli e bottoni sospesi', medals: [46, 58, 88], build: scatola },
-  { name: 'Il manichino', blurb: 'Bobine che riavvolgono e un metro a spirale', medals: [37, 47, 71], build: manichino },
-  { name: "Il ditale d'oro", blurb: 'Un pezzo di ogni livello, e le tarme', medals: [58, 74, 112], build: finale },
+  {
+    name: { it: 'La sartoria', en: 'The tailor shop' },
+    blurb: { it: 'Rocchetti, metro a nastro e spilli', en: 'Spools, tape measure and pins' },
+    medals: [50, 65, 100],
+    build: sartoria,
+  },
+  {
+    name: { it: 'La macchina da cucire', en: 'The sewing machine' },
+    blurb: { it: "L'ago, la stoffa e il bottone-ascensore", en: 'The needle, the cloth and the button lift' },
+    medals: [75, 95, 150],
+    build: macchina,
+  },
+  {
+    name: { it: "L'asse da stiro", en: 'The ironing board' },
+    blurb: { it: 'Il ferro caldo, il vapore e le mollette', en: 'The hot iron, the steam and the pegs' },
+    medals: [55, 70, 105],
+    build: stiro,
+  },
+  {
+    name: { it: 'La scatola da cucito', en: 'The sewing box' },
+    blurb: { it: 'Scomparti, gomitoli e bottoni sospesi', en: 'Compartments, yarn balls and floating buttons' },
+    medals: [46, 58, 88],
+    build: scatola,
+  },
+  {
+    name: { it: 'Il manichino', en: 'The mannequin' },
+    blurb: { it: 'Bobine che riavvolgono e un metro a spirale', en: 'Winding bobbins and a spiral tape measure' },
+    medals: [37, 47, 71],
+    build: manichino,
+  },
+  {
+    name: { it: "Il ditale d'oro", en: 'The golden thimble' },
+    blurb: { it: 'Un pezzo di ogni livello, e le tarme', en: 'A piece of every level, and the moths' },
+    medals: [58, 74, 112],
+    build: finale,
+  },
 ];
 
 export function buildLevel(index: number, R: Rapier, world: RAPIER.World, scene: THREE.Scene, props: Props): Level {

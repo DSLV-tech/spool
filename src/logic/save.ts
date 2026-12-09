@@ -5,6 +5,8 @@
 export interface LevelRecord {
   bestTime: number | null;
   bestButtons: number;
+  /** Quanti bottoni ha il livello, scritto a ogni traguardo (0 se mai finito, o finito prima che lo si salvasse). */
+  buttonsTotal: number;
   /** Trovato il bottone d'oro nascosto del livello (vale anche senza arrivare al traguardo). */
   secret: boolean;
 }
@@ -21,7 +23,7 @@ export const SAVE_KEY = 'rocchetto.salvataggio.v2';
 /** Formato del primo rilascio, con un solo livello: lo si legge ancora per non perdere il record. */
 export const LEGACY_KEY = 'rocchetto.salvataggio.v1';
 
-const emptyRecord = (): LevelRecord => ({ bestTime: null, bestButtons: 0, secret: false });
+const emptyRecord = (): LevelRecord => ({ bestTime: null, bestButtons: 0, buttonsTotal: 0, secret: false });
 export const emptySave = (): SaveData => ({ levels: [], unlocked: 1 });
 
 function parseRecord(value: unknown): LevelRecord {
@@ -30,6 +32,7 @@ function parseRecord(value: unknown): LevelRecord {
   return {
     bestTime: typeof d.bestTime === 'number' && d.bestTime > 0 ? d.bestTime : null,
     bestButtons: typeof d.bestButtons === 'number' && d.bestButtons >= 0 ? Math.floor(d.bestButtons) : 0,
+    buttonsTotal: typeof d.buttonsTotal === 'number' && d.buttonsTotal >= 0 ? Math.floor(d.buttonsTotal) : 0,
     secret: d.secret === true,
   };
 }
@@ -68,7 +71,14 @@ export function recordOf(save: SaveData, level: number): LevelRecord {
  * Unisce un traguardo al salvataggio: tempo più basso, più bottoni, e apre il livello dopo
  * (senza superare `levelCount`).
  */
-export function recordFinish(prev: SaveData, level: number, time: number, buttons: number, levelCount: number): SaveData {
+export function recordFinish(
+  prev: SaveData,
+  level: number,
+  time: number,
+  buttons: number,
+  levelCount: number,
+  buttonsTotal = 0,
+): SaveData {
   const levels = [...prev.levels];
   while (levels.length <= level) levels.push(emptyRecord());
   const old = levels[level]!;
@@ -76,8 +86,20 @@ export function recordFinish(prev: SaveData, level: number, time: number, button
     ...old,
     bestTime: old.bestTime === null ? time : Math.min(old.bestTime, time),
     bestButtons: Math.max(old.bestButtons, buttons),
+    buttonsTotal: Math.max(old.buttonsTotal, buttonsTotal),
   };
   return { levels, unlocked: Math.min(levelCount, Math.max(prev.unlocked, level + 2)) };
+}
+
+/** Cancella record, livelli sbloccati e fantasmi: si riparte come la prima volta. */
+export function eraseSave(storage: Pick<Storage, 'removeItem'>, keys: readonly string[]): void {
+  for (const key of [SAVE_KEY, LEGACY_KEY, ...keys]) {
+    try {
+      storage.removeItem(key);
+    } catch {
+      // Storage disattivato: non c'era niente da cancellare.
+    }
+  }
 }
 
 export function writeSave(storage: Pick<Storage, 'setItem'>, data: SaveData): void {

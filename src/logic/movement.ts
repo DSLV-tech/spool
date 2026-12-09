@@ -31,6 +31,9 @@ export const DEFAULT_MOVE: MoveParams = {
   maxFall: 40,
 };
 
+/** Con l'aiuto acceso: più tempo per saltare da un bordo o prima di atterrare, e più controllo in aria. */
+export const ASSIST_MOVE: MoveParams = { ...DEFAULT_MOVE, coyoteTime: 0.28, jumpBuffer: 0.25, accelAir: 42 };
+
 export interface MoveState {
   vx: number;
   vy: number;

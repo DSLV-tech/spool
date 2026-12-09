@@ -2,6 +2,8 @@ import { melody, midiToHz, notesAt, TUNES, type Note } from './logic/music';
 
 /** Volume della musica rispetto agli effetti: deve stare sotto, di sottofondo. */
 const MUSIC_VOLUME = 0.32;
+/** Volume generale a cursore pieno. */
+const MASTER_VOLUME = 0.5;
 /** In pausa la musica si abbassa, non si ferma. */
 const MUSIC_DUCKED = 0.1;
 const VOICES: Record<Note['voice'], { type: OscillatorType; vol: number }> = {
@@ -18,6 +20,8 @@ export class Sfx {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private music: GainNode | null = null;
+  /** Gli effetti (gioco e schermate) passano da qui, la musica no: si spengono a parte. */
+  private effects: GainNode | null = null;
   private tune = -1;
   private tuneMelody: (number | null)[] = [];
   private step = 0;
@@ -25,13 +29,18 @@ export class Sfx {
   private timer = 0;
   private musicOn = true;
   private ducked = false;
+  private effectsOn = true;
+  private volume = 1;
 
   unlock(): void {
     if (!this.ctx) {
       this.ctx = new AudioContext();
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.5;
+      this.master.gain.value = MASTER_VOLUME * this.volume;
       this.master.connect(this.ctx.destination);
+      this.effects = this.ctx.createGain();
+      this.effects.gain.value = this.effectsOn ? 1 : 0;
+      this.effects.connect(this.master);
       // La musica passa da un filtro che toglie gli acuti: suona morbida, come da un'altra stanza.
       const soft = this.ctx.createBiquadFilter();
       soft.type = 'lowpass';
@@ -74,6 +83,19 @@ export class Sfx {
     this.applyMusicVolume();
   }
 
+  setEffects(on: boolean): void {
+    this.effectsOn = on;
+    const { ctx, effects } = this;
+    if (ctx && effects) effects.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.02);
+  }
+
+  /** Volume generale, da 0 a 1: musica ed effetti insieme. */
+  setVolume(volume: number): void {
+    this.volume = volume;
+    const { ctx, master } = this;
+    if (ctx && master) master.gain.setTargetAtTime(MASTER_VOLUME * volume, ctx.currentTime, 0.05);
+  }
+
   /** In pausa la musica si abbassa. */
   duckMusic(ducked: boolean): void {
     this.ducked = ducked;
@@ -105,8 +127,8 @@ export class Sfx {
   }
 
   private tone(from: number, to: number, dur: number, type: OscillatorType, vol: number, delay = 0): void {
-    const { ctx, master } = this;
-    if (!ctx || !master) return;
+    const { ctx, effects } = this;
+    if (!ctx || !effects || !this.effectsOn) return;
     const t = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -116,14 +138,14 @@ export class Sfx {
     gain.gain.setValueAtTime(0.0001, t);
     gain.gain.exponentialRampToValueAtTime(vol, t + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(gain).connect(master);
+    osc.connect(gain).connect(effects);
     osc.start(t);
     osc.stop(t + dur + 0.02);
   }
 
   private thump(dur: number, vol: number, cutoff: number, type: BiquadFilterType = 'lowpass', delay = 0): void {
-    const { ctx, master } = this;
-    if (!ctx || !master) return;
+    const { ctx, effects } = this;
+    if (!ctx || !effects || !this.effectsOn) return;
     const t = ctx.currentTime + delay;
     const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -135,7 +157,7 @@ export class Sfx {
     filter.frequency.value = cutoff;
     const gain = ctx.createGain();
     gain.gain.value = vol;
-    src.connect(filter).connect(gain).connect(master);
+    src.connect(filter).connect(gain).connect(effects);
     src.start(t);
   }
 
@@ -191,6 +213,12 @@ export class Sfx {
     [523, 659, 784].forEach((f, i) => this.tone(f, f, 0.25, 'triangle', 0.2, i * 0.09));
   }
   fall(): void { this.tone(600, 120, 0.5, 'sawtooth', 0.08); }
+  /** Fine del gioco: la vittoria e poi una scala lunga che brilla, mentre Spool festeggia. */
+  fanfare(): void {
+    this.win();
+    [784, 988, 1175, 1318, 1568, 1976, 2349].forEach((f, i) => this.tone(f, f, 0.5, 'sine', 0.14, 0.9 + i * 0.1));
+    [523, 659, 784, 1046].forEach((f) => this.tone(f, f, 1.6, 'triangle', 0.09, 1.7));
+  }
   win(): void {
     [523, 659, 784, 1046, 784, 1046].forEach((f, i) => this.tone(f, f, 0.35, 'triangle', 0.22, i * 0.12));
   }

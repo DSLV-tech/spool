@@ -550,7 +550,7 @@ export function runBot(api: BotApi, level: number): BotReport {
   const resolve = (t: Target, s: BotState): XZ => (typeof t === 'function' ? t(s) : t);
 
   for (const step of route) {
-    if (api.state().mode === 'won') break;
+    if (api.state().mode === 'won' || api.state().mode === 'ending') break;
     const startFalls = api.state().falls;
     let ok = false;
     let n = 0;
@@ -684,7 +684,7 @@ export function runBot(api: BotApi, level: number): BotReport {
     }
 
     const s = api.state();
-    if (s.mode === 'won') ok = true;
+    if (s.mode === 'won' || s.mode === 'ending') ok = true;
     log.push(`${ok ? 'ok ' : 'NO '} ${step.label} (${n} passi) → ${fmt(s)} · bottoni ${s.taken}`);
     if (!ok || s.falls > startFalls) {
       failedAt = step.label;
@@ -703,7 +703,8 @@ export function runBot(api: BotApi, level: number): BotReport {
   api.drive(null);
   const end = api.state();
   return {
-    finished: end.mode === 'won',
+    // A fine gioco la vittoria arriva dopo la festa attorno al ditale (`ending`).
+    finished: end.mode === 'won' || end.mode === 'ending',
     time: Math.round(end.elapsed * 100) / 100,
     buttons: `${end.taken} / ${end.total}`,
     falls: end.falls,

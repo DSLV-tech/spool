@@ -4,7 +4,10 @@ import { STEAM_RISE, steamVelocity } from '../src/logic/steam';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_MOVE, restState, stepMovement, type MoveInput } from '../src/logic/movement';
 import { nearestAnchor, swingStep } from '../src/logic/swing';
-import { emptySave, LEGACY_KEY, readSave, recordFinish, recordOf, recordSecret, SAVE_KEY, secretsFound } from '../src/logic/save';
+import { emptySave, eraseSave, LEGACY_KEY, readSave, recordFinish, recordOf, recordSecret, SAVE_KEY, secretsFound } from '../src/logic/save';
+import { DEFAULT_KEYS, keyLabel, parseKeys, rebind } from '../src/logic/keys';
+import { detectLang, format, STRINGS, type Key } from '../src/logic/strings';
+import { gameFinished, gameSummary } from '../src/logic/summary';
 import { len, sub, v3 } from '../src/logic/vec';
 import { defaultSettings, readSettings, THREAD_COLORS, unlockedColors, writeSettings } from '../src/logic/settings';
 import { DynamicResolution } from '../src/logic/resolution';
@@ -90,21 +93,21 @@ describe('salvataggio', () => {
   it('regge dati rovinati', () => {
     expect(readSave(store({ [SAVE_KEY]: '{non json' }))).toEqual({ levels: [], unlocked: 1 });
     expect(readSave(store({ [SAVE_KEY]: '{"levels":[{"bestTime":-3,"bestButtons":"x"}],"unlocked":0}' }))).toEqual({
-      levels: [{ bestTime: null, bestButtons: 0, secret: false }],
+      levels: [{ bestTime: null, bestButtons: 0, buttonsTotal: 0, secret: false }],
       unlocked: 1,
     });
   });
 
   it('recupera il record del primo rilascio e apre il secondo livello', () => {
     const save = readSave(store({ [LEGACY_KEY]: '{"bestTime":42,"bestButtons":20}' }));
-    expect(save).toEqual({ levels: [{ bestTime: 42, bestButtons: 20, secret: false }], unlocked: 2 });
+    expect(save).toEqual({ levels: [{ bestTime: 42, bestButtons: 20, buttonsTotal: 0, secret: false }], unlocked: 2 });
   });
 
   it('tiene il tempo migliore e il record di bottoni per livello', () => {
     const a = recordFinish(emptySave(), 0, 90, 10, 2);
     const b = recordFinish(a, 0, 120, 14, 2);
-    expect(recordOf(b, 0)).toEqual({ bestTime: 90, bestButtons: 14, secret: false });
-    expect(recordOf(b, 1)).toEqual({ bestTime: null, bestButtons: 0, secret: false });
+    expect(recordOf(b, 0)).toEqual({ bestTime: 90, bestButtons: 14, buttonsTotal: 0, secret: false });
+    expect(recordOf(b, 1)).toEqual({ bestTime: null, bestButtons: 0, buttonsTotal: 0, secret: false });
   });
 
   it('finire un livello apre il successivo, ma non oltre l\'ultimo', () => {
@@ -166,7 +169,18 @@ describe('impostazioni', () => {
 
   it('rilegge quello che ha scritto', () => {
     let saved: string | null = null;
-    const mine = { depthOfField: false, ghost: false, music: true, autoCamera: false, threadColor: 2 };
+    const mine = {
+      ...defaultSettings(),
+      depthOfField: false,
+      ghost: false,
+      effects: false,
+      volume: 0.3,
+      assist: true,
+      autoCamera: false,
+      threadColor: 2,
+      lang: 'en' as const,
+      keys: { ...DEFAULT_KEYS, jump: 'KeyJ', thread: 'Space' },
+    };
     writeSettings({ setItem: (_k, v) => (saved = v) }, mine);
     expect(readSettings(store(saved))).toEqual(mine);
   });
@@ -175,6 +189,95 @@ describe('impostazioni', () => {
     expect(readSettings(store('{rotto'))).toEqual(defaultSettings());
     expect(readSettings(store('{"depthOfField":"no"}'))).toEqual(defaultSettings());
     expect(readSettings(store('{"threadColor":9}'))).toEqual(defaultSettings());
+    expect(readSettings(store('{"volume":7,"lang":"fr"}'))).toEqual(defaultSettings());
+  });
+
+  it('i salvataggi di prima degli effetti e dei tasti li prendono accesi e di partenza', () => {
+    const old = readSettings(store('{"depthOfField":false,"ghost":true,"music":false,"autoCamera":true,"threadColor":1}'));
+    expect(old).toEqual({ ...defaultSettings(), depthOfField: false, music: false, threadColor: 1 });
+  });
+});
+
+describe('tasti', () => {
+  it('un tasto già usato scambia i tasti delle due azioni', () => {
+    const keys = rebind(DEFAULT_KEYS, 'jump', 'KeyE');
+    expect(keys.jump).toBe('KeyE');
+    expect(keys.thread).toBe('Space');
+    expect(new Set(Object.values(keys)).size).toBe(Object.values(keys).length);
+  });
+
+  it('frecce ed Esc non si assegnano', () => {
+    expect(rebind(DEFAULT_KEYS, 'jump', 'Escape')).toBe(DEFAULT_KEYS);
+    expect(rebind(DEFAULT_KEYS, 'forward', 'ArrowUp')).toBe(DEFAULT_KEYS);
+  });
+
+  it('tasti salvati doppi o riservati tornano quelli di partenza', () => {
+    expect(parseKeys({ ...DEFAULT_KEYS, jump: 'KeyE' })).toEqual(DEFAULT_KEYS);
+    expect(parseKeys({ ...DEFAULT_KEYS, jump: 'Escape' })).toEqual(DEFAULT_KEYS);
+    expect(parseKeys({ jump: 'KeyJ' })).toEqual({ ...DEFAULT_KEYS, jump: 'KeyJ' });
+  });
+
+  it('nomi brevi dei tasti', () => {
+    expect(keyLabel('KeyW')).toBe('W');
+    expect(keyLabel('Digit4')).toBe('4');
+    expect(keyLabel('Space', { Space: 'Spazio' })).toBe('Spazio');
+    expect(keyLabel('Semicolon')).toBe('Semicolon');
+  });
+});
+
+describe('lingue', () => {
+  it("l'inglese ha tutti i testi dell'italiano, e gli stessi segnaposto", () => {
+    const holes = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+    for (const key of Object.keys(STRINGS.it) as Key[]) {
+      expect(STRINGS.en[key], key).toBeTruthy();
+      expect(holes(STRINGS.en[key]), key).toEqual(holes(STRINGS.it[key]));
+    }
+  });
+
+  it('riempie i segnaposto', () => {
+    expect(format('it', 'imp.filo', { colore: 'blu' })).toBe('Filo: blu');
+    expect(format('en', 'scheda.record', { tempo: '0:42', bottoni: 7 })).toBe('Best 0:42 · buttons 7');
+  });
+
+  it('sceglie la lingua dal browser: italiano a chi lo chiede, altrimenti inglese', () => {
+    expect(detectLang(['it-IT', 'en'])).toBe('it');
+    expect(detectLang(['de-DE', 'en-GB'])).toBe('en');
+    expect(detectLang(['fr'])).toBe('en');
+    expect(detectLang([])).toBe('en');
+  });
+
+  it('ogni livello ha nome e descrizione in tutte le lingue', async () => {
+    // levels.ts importa three e il resto del gioco: basta leggere i testi dal sorgente.
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('src/levels.ts', 'utf8');
+    expect(src.match(/name: \{ it: '[^']+'|name: \{ it: "[^"]+"/g)?.length).toBe(6);
+    expect(src.match(/, en: ['"][^'"]+['"] \}/g)?.length).toBe(12);
+  });
+});
+
+describe('riepilogo del gioco', () => {
+  it('somma tempi, medaglie, bottoni e bottoni d\'oro', () => {
+    const times = [
+      [50, 65, 100],
+      [75, 95, 150],
+    ] as const;
+    let save = recordFinish(emptySave(), 0, 48, 20, 2, 23);
+    expect(gameSummary(save, times).totalTime).toBeNull();
+    expect(gameFinished(save, 2)).toBe(false);
+    save = recordFinish(save, 1, 120, 21, 2, 21);
+    save = recordSecret(save, 1);
+    const summary = gameSummary(save, times);
+    expect(summary.totalTime).toBe(168);
+    expect(summary.medals).toEqual({ oro: 1, argento: 0, bronzo: 1 });
+    expect(summary.secrets).toBe(1);
+    expect([summary.buttons, summary.buttonsTotal]).toEqual([41, 44]);
+    expect(gameFinished(save, 2)).toBe(true);
+  });
+
+  it('cancellare i progressi toglie record e fantasmi', () => {
+    const items: Record<string, string> = { [SAVE_KEY]: '{}', [LEGACY_KEY]: '{}', fantasmi: '[]', altro: 'x' };
+    eraseSave({ removeItem: (k) => delete items[k] }, ['fantasmi']);
+    expect(items).toEqual({ altro: 'x' });
   });
 });
 

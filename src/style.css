@@ -18,6 +18,7 @@
     linear-gradient(#f2c84b, #e6b232);
   --arte-titolo: none;
   --arte-vittoria: none;
+  --arte-fine: none;
   font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif;
   color: var(--inchiostro);
 }
@@ -384,6 +385,34 @@ h2 { font-size: 52px; }
 .impostazioni[hidden] { display: none; }
 .impostazioni .colore-filo { grid-column: 1 / -1; min-height: 40px; margin-top: 6px; }
 .impostazioni .bottone:disabled { opacity: 0.6; cursor: default; }
+.impostazioni .bottone { min-height: 38px; padding-inline: 12px; font-size: 14px; }
+.impostazioni .bottone[hidden] { display: none; }
+.impostazioni .volume, .impostazioni .colore-filo, .impostazioni [data-titoli] { grid-column: 1 / -1; }
+.impostazioni .bottone + .bottone { margin-top: 6px; }
+
+/* Testo dell'interruttore: il nome, e sotto (se c'è) cosa fa. */
+.interruttore:has(small) { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
+.interruttore small { font-size: 11.5px; font-weight: 600; line-height: 1.15; color: var(--inchiostro-tenue); }
+
+/* Volume: un nastro di metro con un bottone che scorre. */
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 6px 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.volume input { flex: 1; min-width: 0; accent-color: var(--rosso); cursor: pointer; }
+.volume input:focus-visible { outline: 3px solid var(--oro); outline-offset: 2px; border-radius: 4px; }
+.pausa-lista .volume + .interruttore, .pausa-lista .interruttore + .volume { box-shadow: inset 0 1px 0 rgb(59 36 24 / 0.1); }
+.pausa-lista .volume { min-height: 44px; padding-inline: 8px 4px; }
+
+/* Cancellare i progressi: al primo tocco si fa rosso e chiede conferma. */
+.bottone.azzera { font-size: 14px; }
+.impostazioni .bottone.azzera.armato { grid-column: 1 / -1; }
+.bottone.azzera.armato { color: #fff; background: var(--rosso); box-shadow: 0 3px 0 var(--rosso-scuro); }
 
 /* I pannelli ricevono il focus all'apertura (vedi Hud.show) solo per far partire Tab da lì: niente contorno. */
 .titolo-pannello:focus, .cartellino:focus { outline: none; }
@@ -700,6 +729,36 @@ h1.logo img {
 .comandi dt { display: flex; justify-content: flex-end; gap: 4px; font-weight: 800; }
 .comandi dd { margin: 0; color: var(--inchiostro-tenue); font-weight: 600; }
 
+/* I tasti riassegnabili: un tasto disegnato che si preme. */
+.tasto-cambia {
+  min-width: 34px;
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--inchiostro);
+  background: #fff;
+  box-shadow: 0 2px 0 var(--carta-scura), inset 0 0 0 1.5px rgb(59 36 24 / 0.18);
+  cursor: pointer;
+}
+.tasto-cambia:hover { box-shadow: 0 2px 0 var(--carta-scura), inset 0 0 0 2px var(--rosso); }
+.tasto-cambia:focus-visible { outline: 3px solid var(--oro); outline-offset: 2px; }
+.tasto-cambia.in-attesa { color: #fff; background: var(--rosso); box-shadow: 0 2px 0 var(--rosso-scuro); animation: attesa 0.9s ease-in-out infinite alternate; }
+@keyframes attesa { to { opacity: 0.7; } }
+.tasti-piede { margin: 10px 0 0; font-size: 13px; font-weight: 600; color: var(--inchiostro-tenue); }
+.tasti-ripristina {
+  padding: 0;
+  border: 0;
+  font: inherit;
+  font-weight: 800;
+  color: var(--rosso);
+  background: none;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+
 /* ------------------------------------------------------------------ pausa */
 
 /* Un cartellino come le schede dei livelli: miniatura e nome in testa, la partita in corso, le azioni e gli
@@ -896,6 +955,62 @@ h1.logo img {
   animation: premio 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) 0.1s backwards;
 }
 .cartellino-vittoria::after { display: none; }
+/* A fine gioco il tondo mostra l'illustrazione della fine, se c'è (src/img/fine.webp). */
+.vittoria-finale .vittoria-arte { background-image: var(--arte-fine), var(--arte-vittoria), radial-gradient(circle at 50% 38%, #fff3c2 0 18%, #f2c84b 19% 42%, var(--oro-scuro) 43% 46%, #fbe2a8 47%); }
+
+/* ------------------------------------------------------------------ fine del gioco */
+
+.cartellino-fine { width: min(560px, 100%); gap: 12px; }
+.cartellino-fine h2 { font-size: 40px; }
+.cartellino-fine .pausa-occhiello { margin: 0 0 -6px; }
+.fine-tabella {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 3px 0 var(--carta-scura);
+  overflow: hidden;
+}
+.fine-tabella th, .fine-tabella td { padding: 7px 8px; text-align: center; white-space: nowrap; }
+.fine-tabella thead th { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--inchiostro-tenue); }
+.fine-tabella tbody th { text-align: left; font-weight: 800; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
+.fine-tabella tbody tr { box-shadow: inset 0 1px 0 rgb(59 36 24 / 0.1); }
+.fine-tabella td { font-weight: 700; }
+.medaglia-oro .fine-medaglia { color: var(--oro-scuro); }
+.medaglia-argento .fine-medaglia { color: #7d8790; }
+.medaglia-bronzo .fine-medaglia { color: #a0612c; }
+.fine-segreto { color: var(--carta-scura); }
+.fine-segreto.preso { color: var(--oro); }
+.cartellino-fine .statistica dd { font-size: 20px; }
+
+/* I titoli di coda scorrono in una finestrella; con il movimento ridotto stanno fermi, uno sotto l'altro. */
+.titoli-coda {
+  position: relative;
+  width: 100%;
+  height: 150px;
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+}
+.titoli-rullo { display: flex; flex-direction: column; gap: 12px; padding-block: 150px; }
+.titoli-rullo.scorre { animation: rullo 26s linear infinite; }
+.titoli-rullo h3 { margin: 0; font-size: 22px; color: var(--rosso); }
+.titoli-rullo p { margin: 0; font-size: 15px; font-weight: 700; color: var(--inchiostro-tenue); }
+@keyframes rullo { from { transform: translateY(0); } to { transform: translateY(-100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .titoli-coda { height: auto; mask-image: none; }
+  .titoli-rullo { padding-block: 0; gap: 4px; }
+  .titoli-rullo.scorre { animation: none; }
+}
+@media (max-width: 460px) {
+  .cartellino-fine { padding: 32px 14px 22px; }
+  .cartellino-fine h2 { font-size: 30px; }
+  .fine-tabella { font-size: 13px; }
+  .fine-tabella th, .fine-tabella td { padding: 6px 4px; }
+  .fine-tabella tbody th { max-width: 120px; }
+}
+@media (max-height: 700px) { .titoli-coda { height: 96px; } .titoli-rullo { padding-block: 96px; } }
 @keyframes premio { from { scale: 0.4; rotate: -12deg; opacity: 0; } }
 
 .statistiche {
