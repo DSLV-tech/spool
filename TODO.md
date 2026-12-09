@@ -274,7 +274,9 @@ Confronto fra le skill in `.claude/skills/` e il codice, in ordine di importanza
       In console `__spool.watchInside()` registra, passo per passo, dove Spool entra in un collider
 - [ ] Sul bottone piccolo che sale (livello 1, il primo dopo la pila di stoffe) Spool affonda di 5 cm
 - [ ] Salto: correzione sugli spigoli e velocità azzerata quando si sbatte la testa (non si leggono i contatti in alto)
-- [ ] Gamepad: zona morta sul raggio, non asse per asse (`input.ts`: taglia le diagonali); `logic/touch.ts` lo fa già
+- [x] Gamepad: zona morta sul raggio, non asse per asse (tagliava le diagonali e incollava il movimento agli assi).
+      `radialDeadzone` in `src/logic/stick.ts`, usata da tutte e due le levette del gamepad e dalla levetta del tocco;
+      oltre la zona morta (0,18) la spinta riparte da 0. **Mai provato con un gamepad vero**
 - [ ] Gamepad nei menu: muovere la selezione e confermare (oggi solo gioco e pausa)
 - [ ] La guida dei comandi mostra quelli dell'ultimo dispositivo usato (tastiera o gamepad)
 - [ ] Audio: tono e volume un po' a caso negli effetti ripetuti (bottoni, passi), limitatore sull'uscita, cursore del

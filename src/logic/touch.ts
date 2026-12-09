@@ -1,3 +1,5 @@
+import { radialDeadzone } from './stick';
+
 /**
  * Conti dei comandi touch, senza DOM: la levetta virtuale e il campo visivo per gli schermi in verticale.
  */
@@ -12,13 +14,8 @@ export const STICK_RUN = 0.92;
  * y in giù). Ritorna x a destra e y in avanti, lunghezza al massimo 1, e se si corre.
  */
 export function stickVector(dx: number, dy: number, radius: number): { x: number; y: number; run: boolean } {
-  const length = Math.hypot(dx, dy) / radius;
-  if (length < STICK_DEADZONE) return { x: 0, y: 0, run: false };
-  const clamped = Math.min(1, length);
-  // Dalla zona morta al bordo la spinta va da 0 a 1, così si può camminare piano.
-  const strength = (clamped - STICK_DEADZONE) / (1 - STICK_DEADZONE);
-  const scale = strength / Math.hypot(dx, dy);
-  return { x: dx * scale, y: -dy * scale, run: length >= STICK_RUN };
+  const v = radialDeadzone(dx / radius, -dy / radius, STICK_DEADZONE);
+  return { x: v.x, y: v.y, run: Math.hypot(dx, dy) / radius >= STICK_RUN };
 }
 
 /**

@@ -427,3 +427,19 @@ describe('arco del salto', () => {
     expect(now.landing).toBeLessThan(symmetric.landing * 1.15);
   });
 });
+
+describe('zona morta delle levette', () => {
+  it('si misura sul raggio: una diagonale leggera non viene tagliata né incollata a un asse', async () => {
+    const { radialDeadzone } = await import('../src/logic/stick');
+    // 0,15 per asse sta sotto una zona morta di 0,18 asse per asse, ma la spinta in diagonale è 0,21.
+    const diagonal = radialDeadzone(0.15, 0.15, 0.18);
+    expect(diagonal.x).toBeGreaterThan(0);
+    expect(diagonal.x).toBeCloseTo(diagonal.y, 10);
+    // Una levetta quasi tutta di lato non perde la piccola componente in avanti.
+    expect(radialDeadzone(0.9, 0.12, 0.18).y).toBeGreaterThan(0);
+    expect(radialDeadzone(0.1, 0.1, 0.18)).toEqual({ x: 0, y: 0 });
+    // Dal bordo della zona morta la spinta riparte da 0 e sul bordo vale 1, anche negli angoli dove i gamepad superano 1.
+    expect(Math.hypot(...Object.values(radialDeadzone(0.19, 0, 0.18)))).toBeLessThan(0.02);
+    expect(Math.hypot(...Object.values(radialDeadzone(1, 1, 0.18)))).toBeCloseTo(1, 10);
+  });
+});

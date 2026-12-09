@@ -1,4 +1,5 @@
 import { DEFAULT_KEYS, type KeyMap } from './logic/keys';
+import { radialDeadzone } from './logic/stick';
 
 export type Action = 'jump' | 'thread' | 'respawn' | 'pause' | 'camera';
 
@@ -16,8 +17,6 @@ const PAD_ACTIONS: Array<[number, Action]> = [
   [11, 'camera'],
 ];
 const DEADZONE = 0.18;
-
-const dz = (v: number) => (Math.abs(v) < DEADZONE ? 0 : v);
 
 /**
  * Tastiera, mouse, gamepad e comandi touch (`src/touch.ts` li scrive qui) in un solo posto. Le pressioni restano in coda finché il passo fisso
@@ -90,8 +89,9 @@ export class Input {
       this.padJump = this.padRun = false;
       return;
     }
-    this.padMove = { x: dz(pad.axes[0] ?? 0), y: -dz(pad.axes[1] ?? 0) };
-    this.padLook = { x: dz(pad.axes[2] ?? 0), y: dz(pad.axes[3] ?? 0) };
+    const move = radialDeadzone(pad.axes[0] ?? 0, -(pad.axes[1] ?? 0), DEADZONE);
+    this.padMove = { x: move.x, y: move.y };
+    this.padLook = radialDeadzone(pad.axes[2] ?? 0, pad.axes[3] ?? 0, DEADZONE);
     const down = pad.buttons.map((b) => b.pressed);
     for (const [index, action] of PAD_ACTIONS) {
       if (down[index] && !this.padPrev[index]) this.pressed.add(action);
