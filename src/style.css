@@ -880,7 +880,9 @@ h1.logo img {
 
 /* ------------------------------------------------------------------ vittoria */
 
-.cartellino-vittoria { padding-top: 0; }
+/* Il tondo sporge di 70 px sopra il cartellino: il margine lo tiene dentro lo spazio che scorre, altrimenti su
+   uno schermo basso la cima finisce fuori e non ci si arriva scorrendo. */
+.cartellino-vittoria { padding-top: 0; margin-top: 70px; }
 .vittoria-arte {
   width: 170px;
   height: 170px;
@@ -1048,6 +1050,35 @@ h1.logo img {
   .livelli { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 40px; }
   .sottotitolo { max-width: none; }
   .titolo-piede { width: min(520px, 100%); }
+}
+
+/* Vittoria su schermi bassi: tondo più piccolo e titolo più corto, perché stia tutto senza scorrere. */
+@media (max-height: 760px) {
+  .vittoria-arte { width: 124px; height: 124px; margin-top: -52px; }
+  .cartellino-vittoria { margin-top: 52px; gap: 10px; padding-bottom: 22px; }
+  #vittoria h2 { font-size: 36px; }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  #vittoria { padding-block: 14px; }
+  .vittoria-arte { width: 104px; height: 104px; margin-top: -44px; }
+  .cartellino-vittoria { margin-top: 44px; gap: 8px; padding-bottom: 18px; }
+  #vittoria h2 { font-size: 30px; }
+  #vittoria .fine-gioco { font-size: 14px; }
+  #vittoria .statistica { padding: 6px 6px 5px; }
+  #vittoria .statistica dd { font-size: 20px; }
+  #vittoria .azioni .bottone { padding-block: 10px; }
+}
+/* Telefono in orizzontale: le statistiche su una riga, i pulsanti uno accanto all'altro. */
+@media (max-height: 560px) and (orientation: landscape) {
+  #vittoria { padding-block: 10px; }
+  .vittoria-arte { width: 84px; height: 84px; margin-top: -38px; border-width: 4px; }
+  .cartellino-vittoria { margin-top: 38px; width: min(600px, 100%); gap: 8px; padding: 0 24px 16px; }
+  #vittoria h2 { font-size: 30px; }
+  #vittoria .statistica { padding: 6px 6px 5px; }
+  #vittoria .statistica dd { font-size: 20px; }
+  #vittoria .azioni { margin-top: 0; }
+  #vittoria .azioni #successivo { flex-basis: auto; }
+  #vittoria .azioni .bottone { padding-block: 9px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

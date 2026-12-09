@@ -189,5 +189,33 @@ non risalgono: il tempo andava in three.js che prepara 300–400 chiamate di dis
       Bot 44,7 s, 20 bottoni, medaglie 58 / 74 / 112. Bottone d'oro: filo turchese (settimo colore). A fine livello
       la vittoria dice "Il ditale d'oro è tuo!" e quanti bottoni d'oro si sono trovati.
 - [ ] Provare a mano il finale: le tarme si vedono abbastanza? Il cerchio attorno alla torre è giusto?
-- [ ] Illustrazione del livello 6 (`src/img/livello-6.webp`) e, magari, una per la fine del gioco. Il prompt c'è già in
-      `scripts/immagini.mjs`; il Gemini web (8 dicembre) dava errore a ogni richiesta, anche ridotta: riprovare
+- [x] Illustrazione del livello 6 (`src/img/livello-6.webp`): la torre col ditale d'oro sul cuscino, le tarme, Spool in
+      primo piano. Il Gemini web gratuito dava errore a ogni richiesta (limite di richieste, non il prompt): fatta il
+      9 dicembre con l'account Pro, prompt di `scripts/immagini.mjs`; originale in `art/gemini/livello-6.jpeg`
+- [x] Schermata di vittoria sui telefoni: il tondo sporgeva sopra il cartellino con un margine negativo e su schermi bassi
+      finiva fuori, senza poterci arrivare scorrendo (375×667: −25 px; 844×390: −46 px e pulsanti tagliati). Ora il
+      cartellino ha il margine sopra, e sotto i 760 / 700 px d'altezza tondo e titolo si stringono; in orizzontale
+      statistiche su una riga e pulsanti affiancati. Misurato, livello normale e finale: entra tutto da 360×640 a 1920×1080
+- [ ] Un'illustrazione per la fine del gioco
+
+## Cosa manca al gioco (rilettura del 9 dicembre)
+
+In ordine di importanza. Le prove a mano dei livelli 4, 5 e 6 sono già sopra, nella sezione "Gioco".
+
+### Finale
+- [ ] Un momento in cui Spool prende il ditale d'oro: una piccola scena dopo l'ultimo livello, o almeno
+      l'illustrazione della fine del gioco (voce sopra) al posto di quella della vittoria
+- [ ] Titoli di coda
+- [ ] Riepilogo di tutto il gioco a fine partita: medaglie prese, bottoni d'oro trovati su sei, tempo totale
+
+### Opzioni e accessibilità
+- [ ] Interruttore per gli effetti sonori (oggi c'è solo la musica) e volume regolabile
+- [ ] Tasti riassegnabili
+- [ ] Azzerare il salvataggio dal gioco (oggi serve svuotare il localStorage)
+- [ ] Un aiuto per chi si blocca: salto più permissivo, o un'opzione "senza tarme" nel finale
+
+### Lingua
+- [ ] Versione inglese (i testi sono pochi: menu, HUD, avvisi, schermate)
+
+### Prove sui dispositivi
+- [ ] L'app installata su un telefono vero, Android e iPhone (Condividi → Aggiungi a Home): mai provata
