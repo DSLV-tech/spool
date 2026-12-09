@@ -5,14 +5,15 @@ import { Sfx } from './audio';
 import { wireUiSounds } from './uisound';
 import { FollowCamera } from './camera';
 import { formatTime, Hud } from './hud';
-import type { BotApi } from './dev/bot';
+import type { BotApi, BotReport } from './dev/bot';
 import { Input } from './input';
 import { Props } from './props';
-import { TABLE_Y, groundCarry, isMovingGround, poseCoins, pushOutOfMovers, steamAt, touchesIron, touchesMoth, touchesNeedle, updateLevel, type Anchor, type Level, type Secret } from './level';
+import { TABLE_Y, groundCarry, isMovingGround, poseCoins, pushOutOfMovers, steamAt, touchesIron, touchesMoth, touchesNeedle, updateLevel, type Anchor, type Level, type Secret, type Zipline } from './level';
 import { buildLevel, LEVELS } from './levels';
 import { ASSIST_MOVE, DEFAULT_MOVE, restState, stepMovement } from './logic/movement';
 import { emptySave, eraseSave, readSave, recordFinish, recordOf, recordSecret, secretsFound, writeSave } from './logic/save';
 import { nearestAnchor, swingStep } from './logic/swing';
+import { ZIP, zipStart, zipStep } from './logic/zipline';
 import { steamVelocity } from './logic/steam';
 import type { V3 } from './logic/vec';
 import {
@@ -38,6 +39,11 @@ import { gameFinished, gameSummary } from './logic/summary';
 import { DynamicResolution } from './logic/resolution';
 import { verticalFov } from './logic/touch';
 import { TouchControls } from './touch';
+import { Loading } from './loading';
+import { Occlusion } from './occlusion';
+
+/** Tre passi: la fisica (WASM), i modelli, il primo livello costruito e disegnato. */
+const loading = new Loading(3);
 
 const FIXED_DT = 1 / 60;
 const THREAD_RANGE = 10;
@@ -84,6 +90,24 @@ interface Swing {
   vel: V3;
 }
 
+/** Appesi alla carrucola di una teleferica: `v` è la velocità lungo il filo. */
+interface Ride {
+  zip: Zipline;
+  v: number;
+  /** Prima il filo tira Spool fin sotto la carrucola (che aspetta), poi si parte. */
+  attached: boolean;
+  /** Secondi passati a farsi tirare: se qualcosa in mezzo blocca, dopo un po' si lascia. */
+  pulling: number;
+}
+
+/** Velocità (m/s) con cui il filo tira Spool sotto la carrucola. */
+const ZIP_PULL = 16;
+/** Di quanto (radianti) la camera si sposta di lato rispetto al filo della teleferica. */
+const ZIP_CAMERA_SIDE = 0.75;
+
+/** Gli agganci che si possono prendere: una carrucola solo quando è in cima, ferma ad aspettare. */
+const usable = (anchors: readonly Anchor[]): Anchor[] => anchors.filter((a) => !a.zip || a.zip.s < 0.05);
+
 async function main(): Promise<void> {
   // La lingua prima di tutto: anche "Caricamento…" deve uscire in quella giusta.
   let settings = readSettings(localStorage);
@@ -92,8 +116,8 @@ async function main(): Promise<void> {
   // l'errore deve arrivare al catch in fondo (messaggio "serve WebAssembly"), non bloccare tutta la pagina.
   // Il WASM è un file a parte: il browser lo compila mentre lo scarica, insieme ai modelli.
   const [{ default: R }, props] = await Promise.all([
-    import('@dimforge/rapier3d'),
-    Props.load(`${import.meta.env.BASE_URL}models/props.glb`),
+    import('@dimforge/rapier3d').then((m) => (loading.step(), m)),
+    Props.load(`${import.meta.env.BASE_URL}models/props.glb`).then((p) => (loading.step(), p)),
   ]);
 
   const canvas = document.getElementById('scena') as HTMLCanvasElement;
@@ -171,6 +195,7 @@ async function main(): Promise<void> {
   function switchStage(index: number): void {
     if (index === stage.index) return;
     const old = stage;
+    occlusion.clear();
     stage = buildStage(index);
     old.world.free();
   }
@@ -184,6 +209,7 @@ async function main(): Promise<void> {
   const sfx = new Sfx();
   wireUiSounds(sfx);
   const follow = new FollowCamera(camera, R);
+  const occlusion = new Occlusion([model.root, ghost.root, trail.mesh, rope, dropShadow, dust.points, bursts.points]);
 
   let mode: Mode = 'title';
   let save = readSave(localStorage);
@@ -195,12 +221,17 @@ async function main(): Promise<void> {
   let move = restState();
   let grounded = false;
   let swing: Swing | null = null;
+  let ride: Ride | null = null;
   let simTime = 0;
   let elapsed = 0;
   let taken = 0;
   let falls = 0;
   /** Comandi di un bot di collaudo (solo in sviluppo): direzione nel mondo, corsa e salto tenuto. */
   let bot: { x: number; z: number; run: boolean; jump: boolean } | null = null;
+  /** Bot che gioca in tempo reale (`__spool.play`): un suo passo per ogni passo fisso del ciclo. */
+  let liveBot: Generator<void, BotReport> | null = null;
+  /** L'esito dell'ultima partita del bot in tempo reale (`__spool.report()`). */
+  let liveReport: BotReport | null = null;
   let facing = Math.PI;
   let squash = 0;
   let total = stage.level.collectibles.length;
@@ -245,7 +276,17 @@ async function main(): Promise<void> {
     stage.body.setNextKinematicTranslation(p);
     move = restState();
     swing = null;
+    ride = null;
+    for (const z of stage.level.ziplines) z.s = 0;
     trail.reset();
+  }
+
+  /** Ci si stacca dalla carrucola: si vola via con la sua velocità, un po' in su (di più saltando). */
+  function releaseRide(r: Ride, jumped: boolean): void {
+    const v = r.zip.dir.clone().multiplyScalar(r.v);
+    move = { ...restState(), vx: v.x, vy: Math.max(v.y, 0) + (jumped ? DEFAULT_MOVE.jumpSpeed : ZIP.releaseLift), vz: v.z };
+    move.rising = jumped;
+    sfx.release();
   }
 
   function resetRun(): void {
@@ -267,6 +308,10 @@ async function main(): Promise<void> {
     follow.snap(pos);
     simTime = elapsed = 0;
     taken = falls = 0;
+    // Niente di rimasto dalla partita prima: un tasto premuto e non ancora letto, o il "a terra" di un altro livello.
+    // Ogni partenza rifà la stessa partita (il bot in fila dà gli stessi tempi del bot da solo).
+    input.clearPressed();
+    grounded = false;
     recorder.reset();
     recorder.add(0, pos);
     hud.setButtons(0, total);
@@ -456,7 +501,10 @@ async function main(): Promise<void> {
     const fallSpeed = move.vy;
 
     let desired: THREE.Vector3;
-    if (swing && (jumpPressed || threadPressed)) {
+    if (ride && (jumpPressed || threadPressed)) {
+      releaseRide(ride, jumpPressed);
+      ride = null;
+    } else if (swing && (jumpPressed || threadPressed)) {
       move = { ...restState(), vx: swing.vel.x, vy: swing.vel.y, vz: swing.vel.z };
       if (jumpPressed) {
         // Da una bobina si parte con un salto pieno: si è appesi fermi e bisogna salire sul pezzo accanto.
@@ -465,15 +513,49 @@ async function main(): Promise<void> {
       }
       swing = null;
       sfx.release();
-    } else if (!swing && threadPressed) {
-      const anchor = nearestAnchor(pos, level.anchors, THREAD_RANGE);
-      if (anchor && anchor.pos.y > pos.y) {
+    } else if (!swing && !ride && threadPressed) {
+      const anchor = nearestAnchor(pos, usable(level.anchors), THREAD_RANGE);
+      if (anchor?.zip && anchor.pos.y > pos.y) {
+        // La carrucola parte con la velocità che Spool ha lungo il filo (almeno quella minima).
+        const d = anchor.zip.dir;
+        ride = { zip: anchor.zip, v: zipStart(move.vx * d.x + move.vy * d.y + move.vz * d.z), attached: false, pulling: 0 };
+        sfx.thread();
+      } else if (anchor && anchor.pos.y > pos.y) {
         swing = { anchor, length: Math.max(2.5, anchor.pos.distanceTo(pos)), vel: { x: move.vx, y: move.vy, z: move.vz } };
         sfx.thread();
       }
     }
 
-    if (swing) {
+    // Le carrucole lasciate tornano in cima da sole.
+    for (const z of level.ziplines) {
+      if (z !== ride?.zip) z.s = Math.max(0, z.s - ZIP.returnSpeed * dt);
+    }
+
+    if (ride) {
+      const zip = ride.zip;
+      const r = ride.attached ? zipStep(zip.s, ride.v, zip.length, zip.slope, DEFAULT_MOVE.gravity, dt) : { s: zip.s, v: ride.v, done: false };
+      zip.s = r.s;
+      ride.v = r.v;
+      const target = zip.from.clone().addScaledVector(zip.dir, zip.s);
+      target.y -= ZIP.hang;
+      desired = target.sub(pos);
+      if (!ride.attached) {
+        ride.pulling += dt;
+        const gap = desired.length();
+        if (gap > ZIP_PULL * dt) desired.multiplyScalar((ZIP_PULL * dt) / gap);
+        else ride.attached = true;
+      }
+      controller.computeColliderMovement(collider, desired);
+      const moved = controller.computedMovement();
+      pos.add(moved);
+      grounded = false;
+      // In fondo, o fermati da qualcosa lungo la strada, ci si stacca con lo slancio della corsa.
+      const blocked = desired.distanceTo(new THREE.Vector3(moved.x, moved.y, moved.z)) > 0.3;
+      if (r.done || (blocked && ride.attached) || ride.pulling > 1.5) {
+        releaseRide(ride, false);
+        ride = null;
+      }
+    } else if (swing) {
       // La bobina riavvolge: il filo si accorcia e il pendolo tira Spool verso l'alto.
       const reel = swing.anchor.reel !== null;
       if (reel) swing.length = Math.max(REEL_MIN, swing.length - REEL_SPEED * dt);
@@ -618,16 +700,22 @@ async function main(): Promise<void> {
     const foot = pos.y - PLAYER_FOOT;
     placeDropShadow(dropShadow, pos.x, foot, pos.z, probeGround(new THREE.Vector3(pos.x, foot, pos.z), DROP_SHADOW_RANGE));
 
-    rope.visible = swing !== null;
-    if (swing) {
+    for (const z of level.ziplines) {
+      z.trolley.position.copy(z.from).addScaledVector(z.dir, z.s);
+      z.anchor.pos.copy(z.trolley.position).setY(z.trolley.position.y - 0.75);
+      z.anchor.ring.position.copy(z.anchor.pos);
+    }
+    const hanging = swing?.anchor ?? ride?.zip.anchor ?? null;
+    rope.visible = hanging !== null;
+    if (hanging) {
       const from = pos.clone().setY(pos.y + 0.6);
-      const span = swing.anchor.pos.clone().sub(from);
+      const span = hanging.pos.clone().sub(from);
       rope.position.copy(from);
       rope.scale.set(1, span.length(), 1);
       rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), span.normalize());
     }
 
-    const near = swing || mode === 'ending' ? null : nearestAnchor(pos, level.anchors, THREAD_RANGE);
+    const near = swing || ride || mode === 'ending' ? null : nearestAnchor(pos, usable(level.anchors), THREAD_RANGE);
     if (swing?.anchor.reel && swing.length > REEL_MIN) swing.anchor.reel.rotation.y += dt * 14;
     for (const a of level.anchors) {
       const show = a === near && a.pos.y > pos.y;
@@ -638,8 +726,8 @@ async function main(): Promise<void> {
       a.head.emissive.set(show ? '#5a1410' : '#000000');
     }
     const canThread = !!near && near.pos.y > pos.y;
-    touch.setThreadReady(mode === 'playing' && (!!swing || canThread));
-    hud.setHint(mode !== 'playing' ? null : swing ? hint(['jump', 'aiuto.saltavia', 'aiuto.tocco.via'], ['thread', 'aiuto.stacca', 'aiuto.tocco.stacca']) : canThread ? hint(['thread', 'aiuto.lancia', 'aiuto.lancia']) : null);
+    touch.setThreadReady(mode === 'playing' && (!!swing || !!ride || canThread));
+    hud.setHint(mode !== 'playing' ? null : swing || ride ? hint(['jump', 'aiuto.saltavia', 'aiuto.tocco.via'], ['thread', 'aiuto.stacca', 'aiuto.tocco.stacca']) : canThread ? hint(['thread', 'aiuto.lancia', 'aiuto.lancia']) : null);
 
     poseCoins(level, t);
     if (level.secret && !level.secret.taken) {
@@ -861,6 +949,7 @@ async function main(): Promise<void> {
   let last = performance.now();
   let acc = 0;
   renderer.setAnimationLoop((now) => {
+    loading.finish();
     const frame = (now - last) / 1000;
     const dt = Math.min(0.1, frame);
     last = now;
@@ -879,7 +968,15 @@ async function main(): Promise<void> {
     if (mode === 'playing') {
       acc += dt;
       while (acc >= FIXED_DT && mode === 'playing') {
-        fixedStep(FIXED_DT);
+        if (liveBot) {
+          const r = liveBot.next();
+          if (r.done) {
+            liveBot = null;
+            liveReport = r.value;
+          }
+        } else {
+          fixedStep(FIXED_DT);
+        }
         acc -= FIXED_DT;
       }
     } else {
@@ -891,12 +988,26 @@ async function main(): Promise<void> {
     // Nel titolo la camera gira piano attorno al rocchetto; nella festa finale gira attorno a Spool.
     const look = mode === 'playing' ? raw : { x: mode === 'title' ? -dt * 0.15 : mode === 'ending' ? dt * 0.7 : 0, y: 0 };
     updateVisuals(dt, time);
-    const near = mode === 'ending' ? null : (swing?.anchor ?? nearestAnchor(pos, stage.level.anchors, THREAD_RANGE));
+    const near = mode === 'ending' ? null : (swing?.anchor ?? ride?.zip.anchor ?? nearestAnchor(pos, usable(stage.level.anchors), THREAD_RANGE));
     if (mode === 'playing' && input.consume('camera')) follow.recenter(facing);
     // La camera rientra da sola solo a terra: in aria e sul filo resta dov'è, per misurare il salto.
     const travel =
       mode === 'playing' && settings.autoCamera && grounded && !swing ? { vx: move.vx, vz: move.vz, fullSpeed: DEFAULT_MOVE.runSpeed } : null;
-    follow.update(pos, look, dt, stage.world, stage.collider, near && near.pos.y > pos.y ? near.pos : null, travel);
+    // Attorno a una torre (il manichino) la camera automatica guarda da fuori, sulla linea dall'asse a Spool; appesi
+    // alla teleferica guarda da dietro ma di lato, perché il filo sale proprio alle spalle di Spool.
+    const tower =
+      mode === 'playing' && settings.autoCamera
+        ? (stage.level.towers.find((w) => pos.y > w.bottom && Math.hypot(pos.x - w.x, pos.z - w.z) < w.radius) ?? null)
+        : null;
+    const preferYaw = !(mode === 'playing' && settings.autoCamera)
+      ? null
+      : ride
+        ? Math.atan2(-ride.zip.dir.x, -ride.zip.dir.z) + ZIP_CAMERA_SIDE
+        : tower
+          ? Math.atan2(pos.x - tower.x, pos.z - tower.z)
+          : null;
+    follow.update(pos, look, dt, stage.world, stage.collider, near && near.pos.y > pos.y ? near.pos : null, travel, preferYaw);
+    occlusion.update(stage.scene, camera, pos, dt);
     fx.render(stage.scene, camera, camera.position.distanceTo(pos));
   });
 
@@ -912,6 +1023,7 @@ async function main(): Promise<void> {
         total,
         falls,
         swinging: swing !== null,
+        zipping: ride !== null,
         rope: swing ? swing.length : null,
         cameraYaw: follow.yaw,
         dropShadow: dropShadow.visible ? [dropShadow.position.y, dropShadow.scale.x] : null,
@@ -936,18 +1048,35 @@ async function main(): Promise<void> {
         for (let i = 0; i < n && mode === 'playing'; i++) fixedStep(FIXED_DT);
       },
     };
-    const { runBot } = await import('./dev/bot');
+    const { botRun, runBot } = await import('./dev/bot');
+    /** Il bot gioca il livello in tempo reale, da guardare o registrare (`scripts/registra.mjs`). */
+    const play = (index = 0): void => {
+      liveBot = botRun(api, index);
+      liveBot.next();
+    };
     // Scena e renderer servono a misurare dalla console (chiamate di disegno, ombre), non al bot.
-    Object.assign(window, { __spool: { ...api, scene: () => stage.scene, renderer, bot: (index = 0) => runBot(api, index) } });
+    // `cameraInside`: la camera sta dentro un collider (si vedrebbe l'interno di un oggetto). Per i controlli dalla console.
+    const cameraInside = (point: [number, number, number] | null = null): string | null => {
+      let inside: string | null = null;
+      const at = point ? { x: point[0], y: point[1], z: point[2] } : camera.position;
+      stage.world.intersectionsWithPoint(at, (c) => {
+        if (c === stage.collider) return true;
+        const h = c.halfExtents?.() ?? { x: 0, y: 0, z: 0 };
+        const t = c.translation();
+        inside = `forma ${c.shapeType()} sensore ${c.isSensor()} a ${[t.x, t.y, t.z].map((v) => v.toFixed(1))} mezze ${[h.x, h.y, h.z].map((v) => v.toFixed(1))} camera ${camera.position.toArray().map((v) => v.toFixed(1))}`;
+        return false;
+      });
+      return inside;
+    };
+    Object.assign(window, {
+      __spool: { ...api, scene: () => stage.scene, renderer, bot: (index = 0) => runBot(api, index), play, report: () => liveReport, cameraInside },
+    });
   }
 }
 
 main().catch((err: unknown) => {
   console.error(err);
-  const p = document.createElement('p');
-  p.style.cssText = 'position:fixed;inset:auto 0 40%;text-align:center;font:600 18px system-ui';
-  p.textContent = t('pagina.errore');
-  document.body.append(p);
+  loading.fail(t('pagina.errore'));
 });
 
 /** Un elemento con classe e testo, per i pulsanti delle impostazioni. */

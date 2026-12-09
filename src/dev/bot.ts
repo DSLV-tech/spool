@@ -15,6 +15,8 @@ export interface BotState {
   total: number;
   falls: number;
   swinging: boolean;
+  /** Appeso alla carrucola di una teleferica. */
+  zipping: boolean;
   /** Lunghezza del filo a cui si è appesi, o null. */
   rope: number | null;
   elapsed: number;
@@ -55,7 +57,9 @@ type Step =
   | { kind: 'jump'; label: string; to: Target; at: number; run?: boolean; land?: number }
   | { kind: 'wait'; label: string; hold: Target; until: (s: BotState) => boolean }
   | { kind: 'swing'; label: string; leap: boolean; grabAfter: number; releaseZ: number }
-  | { kind: 'land'; label: string; to: XZ; land: number; run?: boolean };
+  | { kind: 'land'; label: string; to: XZ; land: number; run?: boolean }
+  /** Teleferica: lancia il filo alla carrucola, scende fino in fondo e atterra verso `to`. */
+  | { kind: 'zip'; label: string; to: XZ; land: number };
 
 export interface BotReport {
   finished: boolean;
@@ -128,7 +132,22 @@ const sartoria = (): Step[] => [
   { kind: 'walk', label: 'incrocio', to: blade(-1, -96.7), tol: 0.3 },
   { kind: 'walk', label: 'punta della lama destra', to: blade(1, -103.3), tol: 0.3 },
   { kind: 'jump', label: 'ultimo rocchetto', to: [0, -106.5], at: 3.4, land: 2.2 },
-  { kind: 'walk', label: 'ditale d\'oro', to: [0, -108] },
+  { kind: 'walk', label: 'sotto la teleferica', to: [0, -109.3], tol: 0.3 },
+  { kind: 'zip', label: 'teleferica', to: [0, -139], land: 5 },
+  { kind: 'walk', label: 'bottone sulla pila', to: [0, -144] },
+  { kind: 'walk', label: 'bordo della pila', to: [0, -149.4], tol: 0.25 },
+  // Il primo bottone: si aspetta che tocchi il fondo e si salta mentre risale, alla quota della pila.
+  { kind: 'wait', label: 'bottone su e giù in fondo', hold: [0, -149.4], until: (s) => s.movers[3]![1]! < -0.3 },
+  { kind: 'wait', label: 'bottone su e giù che risale', hold: [0, -149.4], until: (s) => s.movers[3]![1]! > 0.2 },
+  { kind: 'jump', label: 'bottone su e giù', to: mover(3), at: 9, land: 1.4 },
+  { kind: 'wait', label: 'bottone di lato al centro', hold: mover(3), until: (s) => Math.abs(s.movers[4]![0]!) < 0.5 },
+  { kind: 'jump', label: 'bottone di lato', to: mover(4), at: 9, land: 1.4 },
+  { kind: 'wait', label: 'bottone di lato lontano dal centro', hold: mover(4), until: (s) => Math.abs(s.movers[4]![0]!) > 2 },
+  { kind: 'wait', label: 'bottone di lato di nuovo al centro', hold: mover(4), until: (s) => Math.abs(s.movers[4]![0]!) < 0.8 },
+  { kind: 'jump', label: 'ultimo bottone', to: mover(5), at: 9, land: 1.4 },
+  { kind: 'wait', label: 'ultimo bottone in cima', hold: mover(5), until: (s) => s.movers[5]![1]! > 4.9 },
+  { kind: 'jump', label: 'rocchetto del traguardo', to: [0, -167], at: 9, land: 2.2 },
+  { kind: 'walk', label: 'ditale d\'oro', to: [0, -168.5] },
 ];
 
 /** Metro girevole del secondo livello. */
@@ -238,7 +257,9 @@ const macchina = (): Step[] => {
     { kind: 'jump', label: 'terzo ditale', to: [6.5, 0], at: 9, land: 1.4 },
     { kind: 'jump', label: 'quarto ditale', to: [9.5, 0], at: 9, land: 1.4 },
     { kind: 'jump', label: 'rocchetto in cima', to: [13.5, 0], at: 9, land: 1.5 },
-    { kind: 'walk', label: 'ditale d\'oro', to: [14, 0] },
+    { kind: 'walk', label: 'sotto la teleferica', to: [15.5, 0], tol: 0.3 },
+    { kind: 'zip', label: 'teleferica', to: [42.5, 0], land: 3 },
+    { kind: 'walk', label: 'ditale d\'oro', to: [43, 0] },
   ];
 };
 
@@ -274,7 +295,8 @@ const stiro = (): Step[] => [
   {
     kind: 'wait',
     label: 'in viaggio sul ferro',
-    hold: onIron(2.5),
+    // Di lato al manico, dove stanno i bottoni.
+    hold: (s) => [s.movers[0]![0]! + 1.6, s.movers[0]![2]! + 2.5],
     until: (s) => s.movers[0]![2]! < -64.7,
   },
   { kind: 'jump', label: 'salto oltre il manico', to: [0, -71.5], at: 8.2, run: true, land: 1.5 },
@@ -305,9 +327,16 @@ const stiro = (): Step[] => [
     until: (s) => ironZ(s, 1) < -143.6,
   },
   { kind: 'jump', label: 'passaggio al secondo ferro', to: onIron(1.5, 2), at: 6, land: 1.5 },
-  { kind: 'wait', label: 'in viaggio sul secondo ferro', hold: onIron(2.5, 2), until: (s) => ironZ(s, 2) < -168.6 },
+  {
+    kind: 'wait',
+    label: 'in viaggio sul secondo ferro, accanto al manico',
+    hold: (s) => [s.movers[2]![0]! + 1.6, ironZ(s, 2) + 2.5],
+    until: (s) => ironZ(s, 2) < -168.6,
+  },
   { kind: 'jump', label: 'salto oltre il manico', to: [0, -175], at: 8.2, run: true, land: 1.5 },
-  { kind: 'walk', label: 'ditale d\'oro', to: [0, -175.5] },
+  { kind: 'walk', label: 'sotto la teleferica', to: [0, -175.8], tol: 0.3 },
+  { kind: 'zip', label: 'teleferica', to: [0, -204], land: 4 },
+  { kind: 'walk', label: 'ditale d\'oro', to: [0, -207] },
 ];
 
 /** Metro girevole del quarto livello: angolo da cui il braccio è allineato con la strada (lungo z). */
@@ -374,8 +403,10 @@ const scatola = (): Step[] => [
   { kind: 'jump', label: 'primo gradino', to: [0, -90], at: 9, land: 1 },
   { kind: 'jump', label: 'secondo gradino', to: [0, -93.5], at: 9, land: 1 },
   { kind: 'jump', label: 'terzo gradino', to: [0, -97], at: 9, land: 1 },
-  { kind: 'jump', label: 'rocchetto del ditale d\'oro', to: [0, -101.5], at: 9, land: 2 },
-  { kind: 'walk', label: 'ditale d\'oro', to: [0, -102.5] },
+  { kind: 'jump', label: 'rocchetto della teleferica', to: [0, -101.5], at: 9, land: 2 },
+  { kind: 'walk', label: 'sotto la teleferica', to: [0, -103.2], tol: 0.3 },
+  { kind: 'zip', label: 'teleferica', to: [0, -129], land: 3 },
+  { kind: 'walk', label: 'ditale d\'oro', to: [0, -130.5] },
 ];
 
 const xz = (p: { x: number; z: number }): XZ => [p.x, p.z];
@@ -401,6 +432,8 @@ const manichino = (): Step[] => {
   });
   const b4 = 0.75 + Math.PI;
   return [
+    { kind: 'walk', label: 'sotto la teleferica', to: [0, 21], tol: 0.3 },
+    { kind: 'zip', label: 'teleferica', to: [0, 0], land: 3 },
     { kind: 'walk', label: 'bordo del rocchetto di partenza', to: [0, -2.7], tol: 0.3 },
     { kind: 'jump', label: 'secondo rocchetto', to: [0, -6.5], at: 4.6, land: 1 },
     { kind: 'walk', label: 'bordo verso il terzo rocchetto', to: [0.7, -7.9], tol: 0.3 },
@@ -447,6 +480,8 @@ const towerMothAngle = (s: BotState) => {
 };
 
 const finale = (): Step[] => [
+  { kind: 'walk', label: 'sotto la teleferica', to: [0, 21], tol: 0.3 },
+  { kind: 'zip', label: 'teleferica', to: [0, 0], land: 3 },
   { kind: 'walk', label: 'bordo del rocchetto di partenza', to: [0, -2.7], tol: 0.3 },
   { kind: 'jump', label: 'secondo rocchetto', to: [0, -7.5], at: 5 },
   { kind: 'jump', label: 'terzo rocchetto', to: [3, -12.5], at: 4.3 },
@@ -516,7 +551,8 @@ const finale = (): Step[] => [
     hold: [0, -103.2],
     until: (s) => towerMothAngle(s) > 0.3 && towerMothAngle(s) < 0.6,
   },
-  { kind: 'reel', label: 'bobina della torre', to: [FINALE_TOWER.x, FINALE_TOWER.z + 1], land: 2.8 },
+  // Si atterra all'altezza dei due bottoni, lontano dal ditale: toccarlo prima chiuderebbe il livello.
+  { kind: 'reel', label: 'bobina della torre', to: [FINALE_TOWER.x, FINALE_TOWER.z + 2.4], land: 2.8 },
   { kind: 'walk', label: 'bottone a destra', to: [FINALE_TOWER.x + 1.2, FINALE_TOWER.z + 2.2], tol: 0.4 },
   { kind: 'walk', label: 'bottone a sinistra', to: [FINALE_TOWER.x - 1.2, FINALE_TOWER.z + 2.2], tol: 0.4 },
   { kind: 'walk', label: "ditale d'oro", to: [FINALE_TOWER.x, FINALE_TOWER.z] },
@@ -524,20 +560,28 @@ const finale = (): Step[] => [
 
 const ROUTES = [sartoria, macchina, stiro, scatola, manichino, finale];
 
-export function runBot(api: BotApi, level: number): BotReport {
+/**
+ * Il bot come generatore: si ferma (yield) dopo ogni passo fisso. `runBot` lo fa girare tutto d'un fiato
+ * (collaudo); il gioco, con `__spool.play(livello)`, gli fa fare un passo per fotogramma, per guardarlo o registrarlo.
+ */
+export function* botRun(api: BotApi, level: number): Generator<void, BotReport> {
   const route = ROUTES[level]?.();
   if (!route) throw new Error(`Nessun percorso del bot per il livello ${level}`);
   api.start(level);
-  for (let i = 0; i < 30; i++) api.step(1); // atterra sul rocchetto di partenza
+  for (let i = 0; i < 30; i++) {
+    api.step(1);
+    yield;
+  } // atterra sul rocchetto di partenza
   const log: string[] = [];
   let failedAt: string | null = null;
   const fmt = (s: BotState) => s.pos.map((v) => v.toFixed(2)).join(', ');
 
-  const tick = (dirX: number, dirZ: number, run: boolean, jump: boolean) => {
+  function* tick(dirX: number, dirZ: number, run: boolean, jump: boolean): Generator<void, BotState> {
     api.drive({ x: dirX, z: dirZ, run, jump });
     api.step(1);
+    yield;
     return api.state();
-  };
+  }
   /** Direzione verso il bersaglio, che rallenta in arrivo per non scavalcarlo. */
   const toward = (s: BotState, [tx, tz]: XZ, brake: number): [number, number, number] => {
     const dx = tx - s.pos[0]!;
@@ -564,11 +608,11 @@ export function runBot(api: BotApi, level: number): BotReport {
           ok = true;
           break;
         }
-        tick(x, z, step.run ?? false, false);
+        (yield* tick(x, z, step.run ?? false, false));
         if (api.state().falls > startFalls || api.state().mode !== 'playing') break;
       }
       // Fermarsi davvero prima della tappa seguente.
-      if (!step.keep) for (let i = 0; i < 12; i++) tick(0, 0, false, false);
+      if (!step.keep) for (let i = 0; i < 12; i++) (yield* tick(0, 0, false, false));
     } else if (step.kind === 'wait') {
       for (; n < LIMIT * 2; n++) {
         const s = api.state();
@@ -577,7 +621,7 @@ export function runBot(api: BotApi, level: number): BotReport {
           break;
         }
         const [x, z] = toward(s, resolve(step.hold, s), 0.6);
-        tick(x, z, false, false);
+        (yield* tick(x, z, false, false));
         if (api.state().falls > startFalls) break;
       }
     } else if (step.kind === 'jump') {
@@ -591,7 +635,7 @@ export function runBot(api: BotApi, level: number): BotReport {
           api.press('jump');
           jumped = true;
         }
-        const after = tick(x, z, step.run ?? false, jumped && rising(s));
+        const after = (yield* tick(x, z, step.run ?? false, jumped && rising(s)));
         if (jumped && !after.grounded) airborne = true;
         if (airborne && after.grounded) {
           const [, , dLand] = toward(after, resolve(step.to, after), 1);
@@ -604,16 +648,16 @@ export function runBot(api: BotApi, level: number): BotReport {
       for (let i = 0; i < 10 && api.state().mode === 'playing'; i++) {
         const s = api.state();
         const [x, z] = toward(s, resolve(step.to, s), 0.6);
-        tick(x, z, false, false);
+        (yield* tick(x, z, false, false));
       }
     } else if (step.kind === 'reel') {
       api.press('thread');
-      tick(0, 0, false, false);
+      (yield* tick(0, 0, false, false));
       if (!api.state().swinging) {
         log.push('  filo non agganciato');
       } else {
         for (; n < LIMIT; n++) {
-          const s = tick(0, 0, false, false);
+          const s = (yield* tick(0, 0, false, false));
           if (s.rope !== null && s.rope <= 1.61 && Math.hypot(s.vel[0]!, s.vel[1]!, s.vel[2]!) < 0.8) break;
           if (s.falls > startFalls) break;
         }
@@ -623,7 +667,7 @@ export function runBot(api: BotApi, level: number): BotReport {
         for (; n < LIMIT; n++) {
           const s = api.state();
           const [x, z] = toward(s, resolve(step.to, s), 0.4);
-          const after = tick(x, z, step.run ?? false, rising(s));
+          const after = (yield* tick(x, z, step.run ?? false, rising(s)));
           if (!after.grounded) airborne = true;
           if (airborne && after.grounded) {
             const [, , d] = toward(after, resolve(step.to, after), 1);
@@ -636,25 +680,45 @@ export function runBot(api: BotApi, level: number): BotReport {
         for (let i = 0; i < 10 && api.state().mode === 'playing'; i++) {
           const s = api.state();
           const [x, z] = toward(s, resolve(step.to, s), 0.6);
-          tick(x, z, false, false);
+          (yield* tick(x, z, false, false));
+        }
+      }
+    } else if (step.kind === 'zip') {
+      api.press('thread');
+      (yield* tick(0, 0, false, false));
+      if (!api.state().zipping) {
+        log.push('  filo non agganciato alla carrucola');
+      } else {
+        for (; n < LIMIT && api.state().zipping; n++) (yield* tick(0, 0, false, false));
+        log.push(`  staccato in ${n} passi a ${fmt(api.state())}`);
+        for (; n < LIMIT * 2; n++) {
+          const s = api.state();
+          const [x, z, d] = toward(s, step.to, 1.5);
+          const after = (yield* tick(x, z, false, false));
+          if (after.grounded) {
+            ok = d < step.land;
+            if (!ok) log.push(`  atterrato a ${d.toFixed(2)} dal bersaglio`);
+            break;
+          }
+          if (after.falls > startFalls || after.mode !== 'playing') break;
         }
       }
     } else if (step.kind === 'swing') {
       if (step.leap) {
-        for (let i = 0; i < 12; i++) tick(0, -1, false, false);
+        for (let i = 0; i < 12; i++) (yield* tick(0, -1, false, false));
         api.press('jump');
-        for (let i = 0; i < 6; i++) tick(0, -1, false, true);
+        for (let i = 0; i < 6; i++) (yield* tick(0, -1, false, true));
       }
-      for (let i = 0; i < step.grabAfter; i++) tick(0, -1, false, true);
+      for (let i = 0; i < step.grabAfter; i++) (yield* tick(0, -1, false, true));
       api.press('thread');
-      tick(0, -1, false, false);
+      (yield* tick(0, -1, false, false));
       if (!api.state().swinging) {
         log.push('  filo non agganciato');
       } else {
         let low = Infinity;
         let lowZ = 0;
         for (; n < LIMIT; n++) {
-          const s = tick(0, -1, false, false);
+          const s = (yield* tick(0, -1, false, false));
           if (s.pos[1]! < low) {
             low = s.pos[1]!;
             lowZ = s.pos[2]!;
@@ -663,7 +727,7 @@ export function runBot(api: BotApi, level: number): BotReport {
           if (s.pos[2]! <= step.releaseZ || backward) {
             log.push(`  punto più basso dell'oscillazione: quota ${low.toFixed(2)} a z ${lowZ.toFixed(2)}`);
             api.press('jump');
-            tick(0, -1, false, true);
+            (yield* tick(0, -1, false, true));
             ok = true;
             break;
           }
@@ -674,7 +738,7 @@ export function runBot(api: BotApi, level: number): BotReport {
       for (; n < LIMIT; n++) {
         const s = api.state();
         const [x, z, d] = toward(s, step.to, 1.5);
-        const after = tick(x, z, step.run ?? false, false);
+        const after = (yield* tick(x, z, step.run ?? false, false));
         if (after.grounded) {
           ok = d < step.land;
           break;
@@ -698,7 +762,7 @@ export function runBot(api: BotApi, level: number): BotReport {
   for (let i = 0; i < 120 && api.state().mode === 'playing' && !failedAt; i++) {
     const s = api.state();
     const [x, z] = goal ? toward(s, goal, 0.6) : [0, -1];
-    tick(x!, z!, false, false);
+    (yield* tick(x!, z!, false, false));
   }
   api.drive(null);
   const end = api.state();
@@ -712,6 +776,15 @@ export function runBot(api: BotApi, level: number): BotReport {
     missing: end.missing.map((p) => p.map((v) => v.toFixed(1)).join(', ')),
     log,
   };
+}
+
+/** Il bot d'un fiato, a passi fissi: per il collaudo e per la console. */
+export function runBot(api: BotApi, level: number): BotReport {
+  const run = botRun(api, level);
+  for (;;) {
+    const r = run.next();
+    if (r.done) return r.value;
+  }
 }
 
 /** Si tiene premuto il salto finché si sale: salto pieno. */

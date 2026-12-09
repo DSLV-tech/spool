@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560">
+  <rect width="1200" height="560" rx="28" fill="#e9c79a"/>
+  <path d="M 220 36 Q 410 72 600 36" fill="none" stroke="#c8372d" stroke-width="3" opacity="0.8"/><path d="M 600 36 Q 790 72 980 36" fill="none" stroke="#c8372d" stroke-width="3" opacity="0.8"/><path d="M 980 36 C 1100 186, -40 161, 220 301" fill="none" stroke="#c8372d" stroke-width="3" opacity="0.8"/><path d="M 220 301 Q 410 337 600 301" fill="none" stroke="#c8372d" stroke-width="3" opacity="0.8"/><path d="M 600 301 Q 790 337 980 301" fill="none" stroke="#c8372d" stroke-width="3" opacity="0.8"/>
+  <g transform="rotate(-1.6 220 40)">
+      <rect x="48" y="48" width="350" height="230" rx="18" fill="#3b2418" opacity="0.18"/>
+      <rect x="45" y="40" width="350" height="230" rx="18" fill="#fff4e3"/><rect x="54" y="49" width="332" height="212" rx="11" fill="none" stroke="#c8372d" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="7 6"/>
+      <text x="69" y="232" font-family="ui-rounded, 'SF Pro Rounded', 'Nunito', -apple-system, 'Segoe UI', sans-serif" font-size="22" font-weight="800" fill="#c8372d">1 · La sartoria</text>
+      <text x="69" y="256" font-family="ui-rounded, 'SF Pro Rounded', 'Nunito', -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="600" fill="#7a5a46">rocchetti, metro, spilli</text>
+    </g><g transform="rotate(1.3 600 40)">
+      <rect x="428" y="48" width="350" height="230" rx="18" fill="#3b2418" opacity="0.18"/>
+      <rect x="425" y="40" width="350" height="230" rx="18" fill="#fff4e3"/><rect x="434" y="49" width="332" height="212" rx="11" fill="none" stroke="#c8372d" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="7 6"/>
+      <text x="449" y="232" font-family="ui-rounded, 'SF Pro Rounded', 'Nunito', -apple-system, 'Segoe UI', sans-serif" font-size="22" font-weight="800" fill="#c8372d">2 · La macchina da cucire</text>
+      <text x="449" y="256" font-family="ui-rounded, 'SF Pro Rounded', 'Nunito', -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="600" fill="#7a5a46">l&#8217;ago e il bottone-ascensore</text>
+    </g><g transform="rotate(-0.8 980 40)">
+      <rect x="808" y="48" width="350" height="230" rx="18" fill="#3b2418" opacity="0.18"/>
+      <rect x="805" y="40" width="350" height="230" rx="18" fill="#fff4e3"/><rect x="814" y="49" width="332" height="212" rx="11" fill="none" stroke="#c8372d" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="7 6"/>
+      <text x="829" y="232" font-family="ui-rounded, 'SF Pro Rounded', 'Nunito', -apple-system, 'Segoe UI', sans-serif" font-size="22" font-weight="800" fill="#c8372d">3 · L&#8217;asse da stiro</text>
+      <text x="829" y="256" font-family="ui-rounded, 'SF Pro Rounded', 'Nunito', -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="600" fill="#7a5a46">il ferro caldo e il vapore</text>
+    </g><g transform="rotate(1.1 220 305)">
+      <rect x="48" y="313" width="350" height="230" rx="18" fill="#3b2418" opacity="0.18"/>
+      <rect x="45" y="305" width="350" height="230" rx="18" fill="#fff4e3"/><rect x="54" y="314" width="332" height="212" rx="11" fill="none" stroke="#c8372d" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="7 6"/>
+      <text x="69" y="497" font-family="ui-rounded, 'SF Pro Rounded', 'Nunito', -apple-system, 'Segoe UI', sans-serif" font-size="22" font-weight="800" fill="#c8372d">4 · La scatola da cucito</text>
+      <text x="69" y="521" font-family="ui-rounded, 'SF Pro Rounded', 'Nunito', -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="600" fill="#7a5a46">si cammina sulle pareti</text>
+    </g><g transform="rotate(-1.3 600 305)">
+      <rect x="428" y="313" width="350" height="230" rx="18" fill="#3b2418" opacity="0.18"/>
+      <rect x="425" y="305" width="350" height="230" rx="18" fill="#fff4e3"/><rect x="434" y="314" width="332" height="212" rx="11" fill="none" stroke="#c8372d" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="7 6"/>
+      <text x="449" y="497" font-family="ui-rounded, 'SF Pro Rounded', 'Nunito', -apple-system, 'Segoe UI', sans-serif" font-size="22" font-weight="800" fill="#c8372d">5 · Il manichino</text>
+      <text x="449" y="521" font-family="ui-rounded, 'SF Pro Rounded', 'Nunito', -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="600" fill="#7a5a46">bobine che riavvolgono</text>
+    </g><g transform="rotate(0.9 980 305)">
+      <rect x="808" y="313" width="350" height="230" rx="18" fill="#3b2418" opacity="0.18"/>
+      <rect x="805" y="305" width="350" height="230" rx="18" fill="#fff4e3"/><rect x="814" y="314" width="332" height="212" rx="11" fill="none" stroke="#c8372d" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="7 6"/>
+      <text x="829" y="497" font-family="ui-rounded, 'SF Pro Rounded', 'Nunito', -apple-system, 'Segoe UI', sans-serif" font-size="22" font-weight="800" fill="#c8372d">6 · Il ditale d&#8217;oro</text>
+      <text x="829" y="521" font-family="ui-rounded, 'SF Pro Rounded', 'Nunito', -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="600" fill="#7a5a46">il finale, con le tarme</text>
+    </g>
+</svg>

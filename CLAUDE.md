@@ -11,7 +11,7 @@ Il gioco si chiamava "Rocchetto": la cartella e le chiavi del salvataggio tengon
 
 | # | Nome | Meccaniche |
 |---|------|------------|
-| 1 | La sartoria | rocchetti a scalini, metro a nastro, bottoni mobili, puntaspilli, spilli a cui agganciare il filo (pendolo), forbici aperte |
+| 1 | La sartoria | rocchetti a scalini, metro a nastro, bottoni mobili, puntaspilli, spilli a cui agganciare il filo (pendolo), forbici aperte, la prima **teleferica** e tre bottoni piccoli e svelti fino al traguardo |
 | 2 | La macchina da cucire | metro girevole, bordo del basamento, stoffa che scorre contro, ago che punge a colpi, bottone-ascensore, spilli piantati, ditali a gradini |
 | 3 | L'asse da stiro | cesto di gomitoli (sfere), spugna che rilancia, ferro caldo che va e viene (sopra si viaggia, davanti scotta), colonna di vapore, filo del bucato con mollette, staffetta di due ferri in fase opposta |
 | 4 | La scatola da cucito | si cammina sulle pareti della scatola (`Builder.sewingBox`); negli scomparti un gomitolo enorme, il metro girevole, uno spillo per il filo, la spugna sul fondo; fuori, tre bottoni mobili (di lato, su e giù, avanti e indietro) e una scala di ditali |
@@ -39,7 +39,12 @@ Online su https://dslv-tech.github.io/spool/ (repository `DSLV-tech/spool`): `.g
 build e pubblica a ogni push su `main`.
 
 Stato alla consegna: unit test, e2e e build passano. Il bot finisce tutti i livelli con tutti i bottoni e
-0 cadute (livello 1: 23/23 in 39 s; livello 2: 21/21 in 58 s; livello 3: 23/23 in 42 s; livello 4: 16/16 in 35 s; livello 5: 15/15 in 28,5 s; livello 6: 20/20 in 44,7 s).
+0 cadute (livello 1: 28/28 in 54 s; livello 2: 23/23 in 62 s; livello 3: 25/25 in 46,4 s; livello 4: 18/18 in 38,5 s; livello 5: 17/17 in 31,7 s; livello 6: 22/22 in 51,7 s).
+
+**Teleferica** (`Builder.zipline`, logica in `src/logic/zipline.ts`): un filo fra le teste di due spilli, con una
+carrucola che è un aggancio (`Anchor.zip`). Lanciato il filo, Spool viene tirato sotto la carrucola e scende; in fondo
+si stacca da solo (la superficie d'arrivo deve cominciare sotto la fine del filo: senza comandi in aria ci si ferma),
+oppure saltando. C'è in ogni livello: in fondo all'1, 2, 3 e 4, all'inizio del 5 e del 6 (da una torre alle spalle).
 Provato anche a mano.
 
 ## Vincoli decisi dall'utente
@@ -96,6 +101,11 @@ Provato anche a mano.
   arpeggio, basso e una melodia con seme fisso. Note programmate in anticipo sul clock dell'audio.
 - `src/burst.ts` — scintille e sbuffi (una sola nuvola di punti); `FollowCamera.shake` per gli scossoni
   (spento con `prefers-reduced-motion`).
+- **Camera e ostacoli**: `FollowCamera` lancia una piccola sfera (non un raggio) dalla testa di Spool verso la camera;
+  se dietro non c'è spazio si alza sopra di lui. Attorno alle torri (`level.towers`, il manichino) la camera automatica
+  guarda da fuori, sulla linea dall'asse a Spool. Gli oggetti che restano in mezzo diventano trasparenti
+  (`src/occlusion.ts`, con una copia del materiale). In sviluppo `__spool.cameraInside()` dice se la camera è dentro
+  un collider.
 - `src/logic/camera.ts` — camera automatica: a terra, se non la si tocca da 0,8 s, rientra piano alle spalle
   della direzione di marcia (non se si va verso la camera); `FollowCamera.recenter` la riporta dietro a comando
   (Q, LB o clic dello stick destro, ◉ al tocco). Interruttore `autoCamera` nelle impostazioni.
@@ -163,7 +173,9 @@ Provato anche a mano.
 
 `src/dev/bot.ts` gioca un livello con i soli comandi del giocatore (direzione, corsa, salto, filo) a passi
 fissi. Un percorso per livello (`sartoria`, `macchina`, `stiro`, `scatola`, `manichino`, `finale`); tappe `walk` (con `keep` non si
-ferma: tappe in fila lungo una curva), `jump`, `wait`, `swing`, `reel` (bobina), `land`. Nella console del browser con
+ferma: tappe in fila lungo una curva), `jump`, `wait`, `swing`, `reel` (bobina), `zip` (teleferica), `land`.
+`__spool.play(n)` lo fa giocare in tempo reale, da guardare; `node scripts/registra.mjs` registra una partita intera
+(in `art/partita.mp4`). Nella console del browser con
 `npm run dev`: `__spool.bot(0)` … `bot(5)`. Restituisce
 esito, tempo, bottoni, cadute, tappa fallita, bottoni mancanti e un diario delle tappe (per le oscillazioni
 anche il punto più basso, utile per piazzare i bottoni). Altri hook: `state()`, `start(livello)`,

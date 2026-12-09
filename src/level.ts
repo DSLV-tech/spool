@@ -72,6 +72,24 @@ export interface Anchor {
    * Gira mentre avvolge. Nullo per gli agganci a pendolo.
    */
   reel: THREE.Object3D | null;
+  /** La teleferica di cui questo aggancio è la carrucola (`Builder.zipline`), nullo per gli altri. */
+  zip: Zipline | null;
+}
+
+/**
+ * Teleferica: un filo teso fra le teste di due spilli, con una carrucola che scorre dalla cima `from` al fondo
+ * `to`. `s` è la distanza della carrucola dalla cima: la muove `main.ts` (appesi si scende, lasciata torna su).
+ */
+export interface Zipline {
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  /** Direzione dalla cima al fondo, lunghezza e seno della pendenza (positivo in discesa). */
+  dir: THREE.Vector3;
+  length: number;
+  slope: number;
+  s: number;
+  trolley: THREE.Object3D;
+  anchor: Anchor;
 }
 
 /** Piattaforma che gira attorno a un perno verticale e porta con sé chi ci sta sopra. */
@@ -189,11 +207,17 @@ export interface Level {
   coins: Coins | null;
   checkpoints: Checkpoint[];
   anchors: Anchor[];
+  ziplines: Zipline[];
   goal: { pos: THREE.Vector3; mesh: THREE.Object3D };
   /** Sotto questa quota si è caduti sugli spilli del tavolo. */
   killY: number;
   /** Verso il sole (vettore unitario): la luce entra dalla finestra, davanti alla strada del livello. */
   sunDir: THREE.Vector3;
+  /**
+   * Torri attorno a cui si sale a spirale (il manichino): lì la camera automatica guarda da fuori, sulla linea
+   * dall'asse a Spool, invece che alle spalle della direzione di marcia (che la metterebbe dietro la torre).
+   */
+  towers: { x: number; z: number; radius: number; bottom: number }[];
 }
 
 /**
@@ -253,9 +277,11 @@ export class Builder {
       coins: null,
       checkpoints: [],
       anchors: [],
+      ziplines: [],
       goal: { pos: new THREE.Vector3(), mesh: new THREE.Group() },
       killY: TABLE_Y + 2,
       sunDir: new THREE.Vector3(0, 0.4, -1).normalize(),
+      towers: [],
     };
   }
 
@@ -323,6 +349,7 @@ export class Builder {
       ...(l.secret ? [l.secret.mesh] : []),
       ...l.anchors.map((a) => a.ring),
       ...l.anchors.flatMap((a) => (a.reel ? [a.reel] : [])),
+      ...l.ziplines.map((z) => z.trolley),
       ...l.steams.flatMap((s) => s.puffs),
       ...l.moths.map((m) => m.mesh),
       l.goal.mesh,
@@ -504,7 +531,7 @@ export class Builder {
     g.position.copy(pos);
     this.add(g);
     const ring = this.anchorRing(pos);
-    this.level.anchors.push({ pos: pos.clone(), head, ring, reel: null });
+    this.level.anchors.push({ pos: pos.clone(), head, ring, reel: null, zip: null });
   }
 
   /** Il cerchio che segnala l'aggancio più vicino: si accende e guarda la camera (vedi `main.ts`). */
@@ -541,7 +568,61 @@ export class Builder {
     holder.add(reel);
     this.add(holder);
     const ring = this.anchorRing(pos);
-    this.level.anchors.push({ pos: pos.clone(), head, ring, reel });
+    this.level.anchors.push({ pos: pos.clone(), head, ring, reel, zip: null });
+  }
+
+  /**
+   * Teleferica: filo teso fra le teste di due spilli piantati dritti, dalla cima `from` al fondo `to`; i loro
+   * piedi stanno alle quote `fromBase` e `toBase` (la superficie su cui sono piantati). In cima aspetta la
+   * carrucola, un rocchetto con un gancio: ci si lancia il filo come a uno spillo e si scende fino in fondo.
+   */
+  zipline(from: THREE.Vector3, to: THREE.Vector3, fromBase: number, toBase: number): void {
+    // Spilli lunghi: asta d'acciaio e testa di misura normale. Il modello dello spillo crescerebbe tutto con la
+    // lunghezza, e una testa grande come Spool coprirebbe la vista all'arrivo.
+    const steel = new THREE.MeshStandardMaterial({ color: '#c9ced4', metalness: 0.9, roughness: 0.3 });
+    const gold = new THREE.MeshStandardMaterial({ color: '#e0a82e', metalness: 0.3, roughness: 0.35 });
+    for (const [end, base] of [[from, fromBase], [to, toBase]] as const) {
+      const height = end.y - base;
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, height, 8), steel);
+      shaft.position.set(end.x, base + height / 2, end.z);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 14), gold);
+      knob.position.copy(end);
+      this.add(shaft);
+      this.add(knob);
+    }
+    const span = to.clone().sub(from);
+    const length = span.length();
+    const dir = span.clone().normalize();
+    const cable = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.06, 0.06, length, 8),
+      new THREE.MeshStandardMaterial({ color: '#f2e6cf', roughness: 0.8 }),
+    );
+    cable.position.copy(from).addScaledVector(span, 0.5);
+    cable.quaternion.setFromUnitVectors(UP, dir);
+    this.add(cable);
+    // La carrucola: un rocchetto coricato sul filo (l'asse di traverso), con un gancio sotto.
+    const trolley = new THREE.Group();
+    const wheel = this.spoolMesh(0, -0.4, 0, 0.42, 0.8, '#c8372d');
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.y = -0.05;
+    const across = new THREE.Group();
+    across.rotation.y = Math.atan2(dir.x, dir.z);
+    across.add(wheel);
+    const hookMat = new THREE.MeshStandardMaterial({ color: '#c9ced4', metalness: 0.9, roughness: 0.3 });
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.05, 8, 20), hookMat);
+    hook.position.y = -0.75;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.45, 6), hookMat);
+    stem.position.y = -0.4;
+    trolley.add(across, hook, stem);
+    trolley.position.copy(from);
+    this.add(trolley);
+    const head = restyle(wheel, 'filo', (m) => m.color.set('#c8372d'));
+    const hookAt = from.clone().setY(from.y - 0.75);
+    const anchor: Anchor = { pos: hookAt, head, ring: this.anchorRing(hookAt), reel: null, zip: null };
+    const zip: Zipline = { from: from.clone(), to: to.clone(), dir, length, slope: -dir.y, s: 0, trolley, anchor };
+    anchor.zip = zip;
+    this.level.anchors.push(anchor);
+    this.level.ziplines.push(zip);
   }
 
   /**
@@ -569,6 +650,8 @@ export class Builder {
       if (!desc) throw new Error('Involucro del manichino non valido');
       this.world.createCollider(desc);
     };
+    // Dalla cima della colonna in su (dove gira il metro), più largo del busto e del metro insieme.
+    this.level.towers.push({ x, z, radius: 8.5, bottom: TABLE_Y + 15 });
     hull(15.6, 25);
     // In vita il profilo rientra (non è convesso): fette alte mezza unità, larghe quanto il punto più largo.
     for (let h = 25; h < 29.5; h += 0.5) {

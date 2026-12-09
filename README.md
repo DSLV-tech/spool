@@ -1,61 +1,81 @@
-# Spool
+<p align="center">
+  <a href="https://dslv-tech.github.io/spool/"><img src="./assets/readme/hero.webp" width="100%" alt="Spool: un rocchetto di filo con gli occhi sopra un rocchetto più grande, in una sartoria gigante al tramonto; accanto il logo e la scritta: platform 3D nel browser, sei livelli, tastiera, gamepad e touch"></a>
+</p>
 
-Platform 3D nel browser. Spool, un rocchetto di filo vivente, cerca il ditale d'oro in una sartoria gigante.
-Tre livelli; ognuno si sblocca finendo quello prima:
+<p align="center">
+  <a href="https://dslv-tech.github.io/spool/"><b>▶ Gioca nel browser</b></a>
+  &nbsp;·&nbsp; niente da installare, anche sul telefono (si installa come app)
+  &nbsp;·&nbsp; italiano e inglese
+</p>
 
-1. **La sartoria**: rocchetti a scalini, il metro a nastro, bottoni in movimento, il puntaspilli,
-   gli spilli appesi a cui agganciare il filo e le forbici aperte.
-2. **La macchina da cucire**: un metro che gira come una lancetta, il bordo del basamento, la stoffa che
-   scorre contro sul piano di lavoro, l'ago che scende a colpi, un bottone-ascensore infilato su un filo,
-   gli spilli piantati sul braccio e i ditali a gradini fino al rocchetto in cima.
-3. **L'asse da stiro**: il cesto dei gomitoli, la spugna che rilancia, il ferro caldo che va e viene
-   sull'asse (sopra ci si viaggia, davanti scotta), la colonna di vapore che solleva e il filo del bucato
-   con le mollette a cui agganciare il filo.
+<p align="center">
+  <img src="./assets/readme/partita.gif" width="100%" alt="Una partita vera: Spool salta tra rocchetti e bottoni, si appende al filo agli spilli, viaggia sul ferro da stiro, sale sul manichino e solleva il ditale d'oro">
+  <br><sub>Una partita registrata così com'è: la gioca il bot di collaudo, con i soli comandi del giocatore.</sub>
+</p>
 
-```bash
-npm install
-npm run dev     # http://localhost:5173
-npm test        # logica di salto, filo, vapore, scia e salvataggio
-npm run test:e2e  # il bot gioca tutti i livelli in Chrome (headless) e deve finirli
-npm run build   # controllo dei tipi + build statica in dist/
-npm run models  # rigenera public/models/props.glb da Blender (serve Blender 4.5)
-```
+## Cos'è
+
+Spool è un rocchetto di filo vivente. Corre, salta, lancia il filo agli spilli per dondolarsi o a una carrucola per
+scendere in teleferica, e lascia dietro di sé
+una scia di filo vero. Attraversa sei posti di una sartoria gigante, ognuno con una meccanica sua, fino al ditale
+d'oro. Ogni livello ha bottoni da raccogliere, medaglie a tempo, un bottone d'oro nascosto (sblocca un colore del
+filo) e il fantasma del tuo giro più veloce.
+
+<p align="center">
+  <img src="./assets/readme/livelli.webp" width="100%" alt="I sei livelli su cartellini appesi a un filo: la sartoria, la macchina da cucire, l'asse da stiro, la scatola da cucito, il manichino, il ditale d'oro">
+</p>
+
+| | Livello | La novità |
+|---|---|---|
+| 1 | La sartoria | rocchetti a scalini, bottoni che si muovono, spilli a cui appendersi col filo, la prima teleferica |
+| 2 | La macchina da cucire | il metro che gira come una lancetta, la stoffa che scorre contro, l'ago che punge, il bottone-ascensore |
+| 3 | L'asse da stiro | la spugna che rilancia, il ferro caldo (sopra si viaggia, davanti scotta), la colonna di vapore |
+| 4 | La scatola da cucito | si cammina sulle pareti degli scomparti, tra un gomitolo enorme e bottoni sospesi |
+| 5 | Il manichino | si sale in verticale: bobine che riavvolgono il filo e un metro a spirale |
+| 6 | Il ditale d'oro | un pezzo di ogni livello, e le tarme che volano attorno alla torre |
 
 ## Comandi
 
-WASD o frecce per muoversi, mouse per la camera, Spazio per saltare, Maiusc per correre,
-E o clic per lanciare e staccare il filo, R per tornare all'ultimo ditale.
-Gamepad: levetta sinistra, A salta, X filo, RT corri, Start pausa.
+| | Tastiera e mouse | Gamepad | Tocco |
+|---|---|---|---|
+| Muoversi | WASD o frecce | levetta sinistra | pollice a sinistra |
+| Camera | mouse | levetta destra | dito a destra |
+| Saltare (tenuto: più in alto) | Spazio | A | Salta |
+| Correre | Maiusc | RT | levetta fino al bordo |
+| Filo: lancia e stacca | E o clic | X | Filo |
+| Camera dietro Spool | Q | LB | ◉ |
+| All'ultimo ditale | R | Y | ↺ |
+| Pausa | Esc | Start | ❚❚ |
 
-Telefono e tablet: pollice a sinistra per la levetta (fino al bordo si corre), dito a destra per la camera,
-pulsanti Salta e Filo in basso a destra, ↺ (ultimo ditale) e pausa in alto.
+I tasti si cambiano dalla guida dei comandi. Nelle impostazioni: musica, effetti, volume, fantasma, camera
+automatica, sfondo sfocato, lingua e **Aiuto** (salti più permissivi e niente tarme).
 
 ## Com'è fatto
 
-- `src/logic/` è logica pura senza three.js: movimento (coyote time, salto memorizzato, salto variabile),
-  pendolo del filo, salvataggio. È quella coperta dai test.
-- `blender/build_props.py` modella in Blender Spool e gli oggetti della sartoria (flange, filo, bottoni,
-  spilli, ditali, puntaspilli, forbici, macchina da cucire, ferro da stiro, mollette, gomitoli) e li esporta in `public/models/props.glb`.
-  I render di controllo finiscono in `blender/renders/`.
-- `src/props.ts` carica il GLB e dà a ogni materiale con un nome noto (legno, filo, ditale, tessuto)
-  le texture disegnate su canvas in `src/textures.ts`.
-- `src/level.ts` ha i mattoni dei livelli (`Builder`): posa e scala gli oggetti di Blender e crea i
-  collider Rapier. Ci sono anche le parti che si muovono (bottoni, metri girevoli, stoffa che scorre, aghi,
-  il ferro da stiro), le spugne, il vapore e `groundCarry`, che dice quanto il terreno sotto i piedi
-  trascina Spool. Le piattaforme mobili non hanno un corpo rigido: i loro collider li spostiamo noi.
-  Con un corpo cinematico il character controller di Rapier, a contatto, a un passo blocca e al successivo
-  raddoppia lo spostamento, e lascia attraversare i pezzi in movimento. Chi ci sta sopra si sposta del
-  loro passo esatto (vedi `fixedStep` in `src/main.ts`).
-- `src/levels.ts` dispone i livelli. Disposizione e collisioni stanno nel codice, non nel file Blender.
-- `src/main.ts` tiene il ciclo di gioco: fisica a passo fisso di 1/60 s, character controller di Rapier,
-  una scena e un mondo fisico nuovi a ogni cambio di livello, punti di ripartenza e traguardo.
-  Il salvataggio (`src/logic/save.ts`) tiene record e livelli sbloccati per livello.
-- I suoni sono sintetizzati al volo con la Web Audio API (`src/audio.ts`): nessun file audio.
-- In sviluppo `window.__spool` espone stato, teletrasporto e avanzamento della simulazione a passi.
-- `src/dev/bot.ts` è un bot di collaudo che gioca il livello dall'inizio alla fine con i soli comandi del
-  giocatore. Con `npm run dev` aperto, nella console del browser: `__spool.bot(0)` (primo livello), `bot(1)` o `bot(2)`. Restituisce
-  se ha finito, tempo, bottoni, cadute, eventuale tappa fallita e il diario di ogni tappa.
-  Gira a passi fissi, quindi dà sempre lo stesso risultato; non entra nella build di produzione.
-  `npm run test:e2e` lo lancia con Playwright nel Chrome installato: il test fallisce se il bot non arriva
-  al ditale d'oro, cade, lascia bottoni o se la pagina mostra errori, e stampa il diario delle tappe.
-  Se si cambia il livello, il bot va aggiornato insieme: è il collaudo che il percorso resta fattibile.
+Niente motore di gioco: TypeScript, [three.js](https://threejs.org) per la grafica e
+[Rapier](https://rapier.rs) per la fisica (character controller cinematico, WASM). I modelli sono fatti in Blender
+da uno script, le illustrazioni del menu con Gemini. Musica ed effetti si sintetizzano nel browser con la Web Audio
+API: non c'è un solo file audio.
+
+- **I livelli sono codice** (`src/levels.ts`): disposizione e collisioni stanno in TypeScript, il file Blender ha solo
+  le forme. Tutto ciò che si muove dipende solo dal tempo, quindi ogni partenza rifà la stessa sequenza.
+- **Un bot li collauda.** `src/dev/bot.ts` gioca ogni livello con i soli comandi del giocatore; `npm run test:e2e`
+  lo fa girare in Chrome e fallisce se non arriva al ditale d'oro, cade o lascia bottoni. Il video sopra è lui
+  (`node scripts/registra.mjs`).
+- **Gira su una GPU integrata**: risoluzione dinamica, oggetti fermi uniti in poche chiamate di disegno,
+  post-processing in una passata sola. Il download è di circa 2 MB compressi, quasi tutto la fisica.
+
+```bash
+npm install
+npm run dev          # http://localhost:5173
+npm test             # la logica pura: movimento, filo, salvataggio, tasti, lingue…
+npm run test:e2e     # il bot finisce i sei livelli in Chrome
+npm run build        # controllo dei tipi + build statica in dist/
+npm run models       # rigenera i modelli da Blender 4.5
+```
+
+Con `npm run dev` aperto, nella console del browser: `__spool.bot(0)` gioca il primo livello d'un fiato e restituisce
+tempo, bottoni e diario delle tappe; `__spool.play(0)` lo gioca in tempo reale, da guardare.
+
+Ogni push su `main` fa girare test e build e pubblica il gioco su GitHub Pages. Le note di lavoro sono in
+[`CLAUDE.md`](CLAUDE.md), quello che manca in [`TODO.md`](TODO.md).

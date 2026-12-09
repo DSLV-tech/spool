@@ -22,8 +22,8 @@ const LIFT: LiftTiming = { low: 3, up: 4, high: 2.5, down: 3.5 };
 /** Primo livello: dal grande rocchetto d'inizio al ditale d'oro, attraverso la sartoria. */
 function sartoria(b: Builder): void {
   b.backdrop(
-    { minX: -17, maxX: 17, minZ: -117, maxZ: 8 },
-    Array.from({ length: 10 }, (_, i) => [(i % 2 ? -1 : 1) * (18 + ((i * 7) % 15)), 5 - i * 13] as [number, number]),
+    { minX: -17, maxX: 17, minZ: -176, maxZ: 8 },
+    Array.from({ length: 14 }, (_, i) => [(i % 2 ? -1 : 1) * (18 + ((i * 7) % 15)), 5 - i * 13] as [number, number]),
   );
   b.sewingMachine(v(26, TABLE_Y, -150), -0.35, false);
 
@@ -90,9 +90,37 @@ function sartoria(b: Builder): void {
   b.collectible(0.9, 3.6, -99.5);
   b.collectible(-0.9, 3.6, -102);
 
-  // 9. Il traguardo.
+  // 9. L'ultimo rocchetto, con la ripartenza: da qui parte la teleferica.
   b.spool(0, -107.5, 2.6, 3);
-  b.goal(0, 2.6, -108);
+  b.checkpoint(1.6, 2.6, -106.5);
+
+  // 10. La teleferica: dalla testa di uno spillo piantato nel rocchetto giù fino alla pila di stoffe.
+  // Appesi si raccolgono i bottoni sotto il filo; in fondo ci si stacca e si vola sulla pila.
+  const zipFrom = v(0, 9.2, -110);
+  const zipTo = v(0, 4.4, -134);
+  b.zipline(zipFrom, zipTo, 2.6, TABLE_Y);
+  for (const f of [0.35, 0.7]) {
+    const p = zipFrom.clone().lerp(zipTo, f);
+    b.collectible(p.x, p.y - 1.6, p.z);
+  }
+  // La pila comincia sotto la fine del filo: chi si stacca senza toccare niente ci cade sopra.
+  b.fabricPile(-3, 3, -150, -134.6, TABLE_Y, 0.5 - TABLE_Y);
+  b.collectible(0, 1.6, -144);
+  b.checkpoint(1.8, 0.5, -146);
+
+  // 11. Bottoni più piccoli e più svelti sopra il vuoto: su e giù, di lato, su e giù.
+  b.movingButton(v(0, 1.4, -154), v(0, 1.6, 0), swing(1.7), 1.3);
+  // Gli ultimi due vanno allo stesso passo: ogni volta che quello di lato passa dal centro, l'altro è a metà
+  // corsa. È lì che si salta.
+  b.movingButton(v(0, 2.6, -158.5), v(3, 0, 0), swing(1.7, Math.PI / 2), 1.3);
+  b.movingButton(v(0, 3.8, -163), v(0, 1.6, 0), swing(1.7, -Math.PI / 2), 1.3);
+  // Uno sopra il bottone che va di lato (lo si prende passando dal centro), uno a metà dell'ultimo salto.
+  b.collectible(0, 4, -158.5);
+  b.collectible(0, 5.6, -160.8);
+
+  // 12. Il traguardo, su un rocchetto più alto.
+  b.spool(0, -168, 4.6, 2.8);
+  b.goal(0, 4.6, -168.5);
 
 }
 
@@ -105,7 +133,7 @@ function sartoria(b: Builder): void {
  */
 function macchina(b: Builder): void {
   b.backdrop(
-    { minX: -75, maxX: 45, minZ: -25, maxZ: 40 },
+    { minX: -75, maxX: 52, minZ: -25, maxZ: 40 },
     [[-70, 8], [-62, 40], [-20, 34], [10, 32], [40, 28], [52, -5]],
     -Math.PI / 2, // la strada va verso +x: la finestra sta da quella parte
   );
@@ -182,13 +210,24 @@ function macchina(b: Builder): void {
   // Cinque alzate da ~1,5: con tre da 1,9 e l'ultima da 2,0 si saltava quasi al limite (2,25), su ditali stretti.
   for (const [i, x] of [0.5, 3.5, 6.5, 9.5].entries()) b.thimble(x, 0, 48.5, 48.5 + (i + 1) * 1.54, 1.3);
   b.collectible(6.5, 54.2, 0);
-  b.goal(14, 56.2, 0);
+  b.checkpoint(12.4, 56.2, 1.2);
+
+  // 7. La teleferica: dal rocchetto in cima alla macchina giù fino a una torre di rocchetti, oltre la testa.
+  const zipFrom = v(15.8, 62.8, 0);
+  const zipTo = v(40, 55, 0);
+  b.zipline(zipFrom, zipTo, 56.2, 51.5);
+  for (const f of [0.4, 0.75]) {
+    const p = zipFrom.clone().lerp(zipTo, f);
+    b.collectible(p.x, p.y - 1.6, p.z);
+  }
+  b.spool(42.5, 0, 51.5, 3.4);
+  b.goal(43, 51.5, 0);
 }
 
 function stiro(b: Builder): void {
   b.backdrop(
-    { minX: -22, maxX: 22, minZ: -182, maxZ: 8 },
-    [[-14, 4], [13, -2], [-12, -40], [12, -58], [-13, -100], [14, -110], [-12, -145], [13, -165]],
+    { minX: -22, maxX: 22, minZ: -218, maxZ: 8 },
+    [[-14, 4], [13, -2], [-12, -40], [12, -58], [-13, -100], [14, -110], [-12, -145], [13, -165], [-13, -195], [14, -210]],
   );
   b.sewingMachine(v(48, TABLE_Y, -70), -Math.PI / 2, false);
   b.level.spawn.set(0, -1.6, 0);
@@ -217,7 +256,8 @@ function stiro(b: Builder): void {
   b.checkpoint(1.5, 4, -32.6);
   b.collectible(0, 5.2, -33.5);
   b.iron(v(0, 4, -52), v(0, 0, 13), 0.7, Math.PI / 2);
-  for (const z of [-45, -55, -62]) b.collectible(0, 7.3, z);
+  // I bottoni sopra la corsa del ferro stanno di lato: al centro passa il manico, che li attraverserebbe.
+  for (const z of [-45, -55, -62]) b.collectible(1.6, 7.3, z);
   b.collectible(0, 5.2, -72);
 
   // 4. La caldaia: il vapore spinge in su e tiene sospesi in cima.
@@ -256,15 +296,26 @@ function stiro(b: Builder): void {
   b.ironingBoard(0, -123, -177, 2.5, 12);
   b.iron(v(0, 12, -135), v(0, 0, 9), 0.6, Math.PI / 2); // da -126 a -144
   b.iron(v(0, 12, -159.25), v(0, 0, 9.75), 0.6, -Math.PI / 2); // da -149,5 a -169, al contrario
-  // Sul primo ferro i bottoni stanno di lato: indicano la corsia accanto al manico, da cui si passa al secondo.
+  // Sui ferri i bottoni stanno di lato, nella corsia accanto al manico: al centro il manico li attraverserebbe.
   b.collectible(1.6, 15.3, -133);
   b.collectible(1.6, 15.3, -140);
   b.collectible(0, 17, -148);
-  b.collectible(0, 15.3, -156);
-  b.collectible(0, 15.3, -164);
+  b.collectible(1.6, 15.3, -156);
+  b.collectible(1.6, 15.3, -164);
 
-  // 8. In fondo all'asse, oltre la corsa del secondo ferro, il ditale d'oro.
-  b.goal(0, 12, -175.5);
+  // 8. In fondo all'asse, oltre la corsa del secondo ferro: la ripartenza e la teleferica.
+  b.checkpoint(1.4, 12, -174.5);
+  const zipFrom = v(0, 19, -176.3);
+  const zipTo = v(0, 12.6, -200);
+  b.zipline(zipFrom, zipTo, 12, TABLE_Y);
+  for (const f of [0.4, 0.75]) {
+    const p = zipFrom.clone().lerp(zipTo, f);
+    b.collectible(p.x, p.y - 1.6, p.z);
+  }
+
+  // 9. Una cesta di biancheria piegata, e sopra il ditale d'oro.
+  b.fabricPile(-3, 3, -212, -200.6, TABLE_Y, 9 - TABLE_Y);
+  b.goal(0, 9, -207);
 }
 
 /**
@@ -275,8 +326,8 @@ function stiro(b: Builder): void {
  */
 function scatola(b: Builder): void {
   b.backdrop(
-    { minX: -22, maxX: 22, minZ: -110, maxZ: 8 },
-    [[-16, 6], [-19, -14], [-17, -44], [-20, -70], [-16, -96], [16, -84], [18, -104], [14, 6]],
+    { minX: -22, maxX: 22, minZ: -140, maxZ: 8 },
+    [[-16, 6], [-19, -14], [-17, -44], [-20, -70], [-16, -96], [16, -84], [18, -104], [14, 6], [-17, -124], [16, -132]],
   );
   b.sewingMachine(v(-52, TABLE_Y, -70), Math.PI / 2, false);
   b.level.spawn.set(0, 1.4, 0);
@@ -334,7 +385,18 @@ function scatola(b: Builder): void {
   for (const [i, z] of [-90, -93.5, -97].entries()) b.thimblePlatform(0, z, 4.5 + i * 1.5, 1.4);
   b.collectible(0, 8.7, -97);
   b.spool(0, -102, 9, 3);
-  b.goal(0, 9, -102.5);
+  b.checkpoint(1.4, 9, -101);
+
+  // 8. La teleferica, dal rocchetto in cima alla scala fino al rocchetto del ditale d'oro.
+  const zipFrom = v(0, 15.6, -103.6);
+  const zipTo = v(0, 9.4, -126);
+  b.zipline(zipFrom, zipTo, 9, TABLE_Y);
+  for (const f of [0.4, 0.75]) {
+    const p = zipFrom.clone().lerp(zipTo, f);
+    b.collectible(p.x, p.y - 1.6, p.z);
+  }
+  b.spool(0, -130, 6.5, 3.4);
+  b.goal(0, 6.5, -130.5);
 }
 
 /**
@@ -374,14 +436,24 @@ function manichino(b: Builder): void {
   const M = MANNEQUIN;
   const { tapeA, tapeB } = M;
   b.backdrop(
-    { minX: -22, maxX: 22, minZ: -50, maxZ: 8 },
+    { minX: -22, maxX: 22, minZ: -50, maxZ: 30 },
     [[-14, 4], [13, -2], [-17, -18], [17, -24], [-16, -44], [15, -48]],
   );
   b.sewingMachine(v(-52, TABLE_Y, -36), Math.PI / 2, false);
-  b.level.spawn.set(0, 1.4, 0);
+  b.level.spawn.set(0, 9.4, 23);
   b.level.startYaw = 0; // si guarda verso -z, verso il manichino
   b.mannequin(M.x, M.z);
   const coin = (p: THREE.Vector3, lift = 1.2) => b.collectible(p.x, p.y + lift, p.z);
+
+  // 0. Si parte da una torre di rocchetti alle spalle: la teleferica scende verso il primo rocchetto.
+  b.spool(0, 23, 8, 3);
+  const zipFrom = v(0, 14.6, 20.4);
+  const zipTo = v(0, 6.6, 2);
+  b.zipline(zipFrom, zipTo, 8, TABLE_Y);
+  for (const f of [0.4, 0.75]) {
+    const p = zipFrom.clone().lerp(zipTo, f);
+    b.collectible(p.x, p.y - 1.6, p.z);
+  }
 
   // 1. Sul tavolo, rocchetti fino ai piedi della torre.
   b.spool(0, 0, 0, 3);
@@ -451,12 +523,22 @@ export const FINALE_TOWER = { x: 0, z: -108.5, top: 10, flight: { y: 10.8, r: 4,
  */
 function finale(b: Builder): void {
   b.backdrop(
-    { minX: -22, maxX: 22, minZ: -118, maxZ: 8 },
-    [[-15, 5], [14, -3], [-17, -36], [16, -50], [-18, -84], [17, -96], [-14, -116], [15, -118]],
+    { minX: -22, maxX: 22, minZ: -118, maxZ: 30 },
+    [[-15, 5], [14, -3], [-17, -36], [16, -50], [-18, -84], [17, -96], [-14, -116], [15, -118], [-15, 24], [14, 26]],
   );
   b.sewingMachine(v(40, TABLE_Y, -64), -Math.PI / 2, false);
-  b.level.spawn.set(0, 1.4, 0);
+  b.level.spawn.set(0, 10.4, 23);
   b.level.startYaw = 0;
+
+  // 0. Come nel manichino si parte da una torre di rocchetti, e la teleferica porta al primo rocchetto.
+  b.spool(0, 23, 9, 3);
+  const zipFrom = v(0, 15.6, 20.4);
+  const zipTo = v(0, 6.6, 2);
+  b.zipline(zipFrom, zipTo, 9, TABLE_Y);
+  for (const f of [0.4, 0.75]) {
+    const p = zipFrom.clone().lerp(zipTo, f);
+    b.collectible(p.x, p.y - 1.6, p.z);
+  }
 
   // 1. Rocchetti a scalini; tra il terzo e il quarto passa una tarma.
   b.spool(0, 0, 0, 3);
@@ -538,38 +620,38 @@ export interface LevelDef {
 export const LEVELS: LevelDef[] = [
   {
     name: { it: 'La sartoria', en: 'The tailor shop' },
-    blurb: { it: 'Rocchetti, metro a nastro e spilli', en: 'Spools, tape measure and pins' },
-    medals: [50, 65, 100],
+    blurb: { it: 'Rocchetti, spilli e la prima teleferica', en: 'Spools, pins and the first zipline' },
+    medals: [70, 90, 135],
     build: sartoria,
   },
   {
     name: { it: 'La macchina da cucire', en: 'The sewing machine' },
     blurb: { it: "L'ago, la stoffa e il bottone-ascensore", en: 'The needle, the cloth and the button lift' },
-    medals: [75, 95, 150],
+    medals: [80, 100, 155],
     build: macchina,
   },
   {
     name: { it: "L'asse da stiro", en: 'The ironing board' },
     blurb: { it: 'Il ferro caldo, il vapore e le mollette', en: 'The hot iron, the steam and the pegs' },
-    medals: [55, 70, 105],
+    medals: [60, 77, 116],
     build: stiro,
   },
   {
     name: { it: 'La scatola da cucito', en: 'The sewing box' },
     blurb: { it: 'Scomparti, gomitoli e bottoni sospesi', en: 'Compartments, yarn balls and floating buttons' },
-    medals: [46, 58, 88],
+    medals: [50, 64, 96],
     build: scatola,
   },
   {
     name: { it: 'Il manichino', en: 'The mannequin' },
     blurb: { it: 'Bobine che riavvolgono e un metro a spirale', en: 'Winding bobbins and a spiral tape measure' },
-    medals: [37, 47, 71],
+    medals: [41, 52, 80],
     build: manichino,
   },
   {
     name: { it: "Il ditale d'oro", en: 'The golden thimble' },
     blurb: { it: 'Un pezzo di ogni livello, e le tarme', en: 'A piece of every level, and the moths' },
-    medals: [58, 74, 112],
+    medals: [67, 85, 130],
     build: finale,
   },
 ];

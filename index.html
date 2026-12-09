@@ -18,6 +18,18 @@
   <body>
     <canvas id="scena" aria-label="Il gioco" data-t-aria="pagina.gioco"></canvas>
 
+    <!-- Caricamento: un rocchetto su cui il filo si avvolge man mano (src/loading.ts). Copre tutto finché il primo
+         fotogramma non è pronto, poi sfuma: il menu compare già completo. -->
+    <div class="caricamento" id="caricamento" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="caricamento-testo">
+      <img class="caricamento-logo" src="/src/img/logo.webp" alt="Spool" width="900" height="479" decoding="async">
+      <div class="caricamento-rocchetto" aria-hidden="true">
+        <span class="flangia"></span>
+        <span class="anima"><span class="filo"></span></span>
+        <span class="flangia"></span>
+      </div>
+      <p class="caricamento-testo" id="caricamento-testo" data-t="caricamento">Caricamento…</p>
+    </div>
+
     <div id="hud" hidden>
       <!-- I bottoni presi finiscono in una scatolina di latta; il tempo scorre su un metro a nastro. -->
       <div class="hud-cima">
@@ -59,7 +71,7 @@
           <h1 class="logo"><img src="/src/img/logo.webp" alt="Spool" width="900" height="479" decoding="async"></h1>
           <p class="sottotitolo" data-t="sottotitolo">Un rocchetto di filo nella sartoria gigante. Raggiungi il ditale d'oro.</p>
         </header>
-        <div id="livelli" class="livelli" aria-label="Livelli" data-t-aria="livelli"><button class="scheda-livello" disabled data-t="caricamento">Caricamento…</button></div>
+        <div id="livelli" class="livelli" aria-label="Livelli" data-t-aria="livelli"></div>
         <!-- Due linguette uguali: aprono sotto di sé i comandi o le impostazioni (una per volta, vedi Hud). -->
         <div class="titolo-piede">
           <div class="linguette">
