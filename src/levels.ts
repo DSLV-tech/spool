@@ -25,7 +25,7 @@ function sartoria(b: Builder): void {
     { minX: -17, maxX: 17, minZ: -176, maxZ: 8 },
     Array.from({ length: 14 }, (_, i) => [(i % 2 ? -1 : 1) * (18 + ((i * 7) % 15)), 5 - i * 13] as [number, number]),
   );
-  b.sewingMachine(v(26, TABLE_Y, -150), -0.35, false);
+  b.sewingMachine(v(50, TABLE_Y, -150), -0.35, false);
 
   // 1. Rocchetti a scalini.
   b.spool(0, 0, 0, 3);

@@ -19,6 +19,23 @@ describe('interpolazione fra i passi', () => {
     expect(o.rotation.y).toBeCloseTo(Math.PI / 2);
   });
 
+  it('dopo il disegno chi scrive solo rotation.y ottiene ancora la rotazione giusta', () => {
+    // Il metro girevole: un angolo oltre π/2, scritto solo su y a ogni passo.
+    const o = new THREE.Object3D();
+    const motion = new Motion([o]);
+    motion.save();
+    o.rotation.y = 2.4;
+    motion.save();
+    o.rotation.y = 2.5;
+    motion.blend(0.5);
+    motion.restore();
+    expect([o.rotation.x, o.rotation.y, o.rotation.z]).toEqual([0, 2.5, 0]);
+    motion.save();
+    o.rotation.y = 2.6;
+    const expected = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 2.6);
+    expect(o.quaternion.angleTo(expected)).toBeCloseTo(0);
+  });
+
   it('dopo una partenza il primo passo non si interpola', () => {
     const o = new THREE.Object3D();
     const motion = new Motion([o]);
