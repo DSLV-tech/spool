@@ -22,6 +22,9 @@ test('il bot finisce i sei livelli, e ognuno sblocca il successivo', async ({ pa
   });
 
   await page.goto('/');
+  // Si parte dal menu iniziale: partita nuova, "Gioca" dal primo livello; "Livelli" apre i cartellini.
+  await expect(page.locator('#inizio-gioca')).toContainText('Gioca1 · La sartoria', { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Livelli', exact: true }).click();
   // Il menu dei livelli compare solo quando fisica e modelli Blender sono caricati.
   const first = page.getByRole('button', { name: /La sartoria/ });
   const second = page.getByRole('button', { name: /La macchina da cucire/ });

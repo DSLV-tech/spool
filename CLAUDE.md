@@ -29,7 +29,7 @@ L'immagine di concept (fatta con Gemini) è `docs/concept-v1.png`; lo stack è d
 ```bash
 npm install
 npm run dev          # Vite su http://localhost:5173 (nella sessione originale: porta 5179)
-npm test             # Vitest: logica pura (movimento, pendolo, vapore, scia, salvataggio, impostazioni, tasti, lingue, riepilogo, risoluzione, ascensore, unione degli oggetti, levetta, spinta fuori dai pezzi mobili, fantasma, medaglie, musica, bottoni d'oro, interpolazione) — 67 test
+npm test             # Vitest: logica pura (movimento, pendolo, vapore, scia, salvataggio, impostazioni, tasti, lingue, riepilogo, risoluzione, ascensore, unione degli oggetti, levetta, spinta fuori dai pezzi mobili, fantasma, medaglie, musica, bottoni d'oro, interpolazione, ripresa dal menu iniziale) — 70 test
 npm run test:e2e     # Playwright: il bot gioca i 6 livelli in fila — webServer su porta 5180
 npm run build        # tsc --noEmit + vite build in dist/
 npm run models       # Blender headless: rigenera public/models/props.glb e i render in blender/renders/
@@ -128,6 +128,9 @@ Provato anche a mano.
   pausa, schermata di vittoria con "Livello successivo".
   Stile "sartoria": cartellini crema con impuntura tratteggiata, metro a nastro, schede dei livelli con miniatura.
 - **Menu e HUD "da gioco"**: il titolo è il logo `src/img/logo.webp` (Gemini, fondo magenta scontornato).
+  La schermata del titolo ha due pagine nello stesso pannello (`data-pagina` su `#titolo`, `Hud.showTitlePage`): l'**inizio**
+  con "Gioca / Continua / Gioca ancora" (da `resumeLevel` in `save.ts`), "Livelli", Comandi e Impostazioni; e i
+  **cartellini dei livelli** con "Indietro" (o Esc). I pulsanti "Livelli" di pausa, vittoria e fine vanno dritti ai cartellini.
   I livelli sono cartellini di cartoncino appesi a uno spillo (`renderLevels` in `hud.ts`): oscillano al passaggio,
   i bloccati hanno un bottone cucito e scuotono la testa. `src/cardthread.ts` disegna il filo che li lega e lo
   tende a molla. L'HUD è una scatolina di latta (bottoni, `--pieno`) e un metro a nastro che scorre col tempo

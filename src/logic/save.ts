@@ -63,6 +63,18 @@ export function readSave(storage: Pick<Storage, 'getItem'>): SaveData {
   return emptySave();
 }
 
+/**
+ * Da dove riprende "Gioca" nel menu iniziale: il primo livello aperto e mai finito. Partita nuova se non c'è
+ * ancora nessun record; finita se i livelli sono tutti finiti, e allora si ricomincia dal primo.
+ */
+export function resumeLevel(save: SaveData, levelCount: number): { level: number; kind: 'nuovo' | 'continua' | 'finito' } {
+  const open = Math.min(save.unlocked, levelCount);
+  for (let i = 0; i < open; i++) {
+    if (recordOf(save, i).bestTime === null) return { level: i, kind: i === 0 && open === 1 ? 'nuovo' : 'continua' };
+  }
+  return open < levelCount ? { level: open - 1, kind: 'continua' } : { level: 0, kind: 'finito' };
+}
+
 export function recordOf(save: SaveData, level: number): LevelRecord {
   return save.levels[level] ?? emptyRecord();
 }

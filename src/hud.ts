@@ -50,6 +50,10 @@ export class Hud {
   /** Pulsanti "Titoli di coda" (a fine gioco e nelle impostazioni del titolo, quando il gioco è finito). */
   readonly creditsButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-titoli]')];
   readonly resetKeysButton = $<HTMLButtonElement>('tasti-ripristina');
+  /** Menu iniziale: "Gioca" (o "Continua") parte subito, "Livelli" apre i cartellini, "Indietro" torna qui. */
+  readonly playButton = $<HTMLButtonElement>('inizio-gioca');
+  readonly levelsButton = $<HTMLButtonElement>('inizio-livelli');
+  readonly backButton = $<HTMLButtonElement>('inizio-indietro');
   private readonly keyList = $('tasti');
   private readonly levels = $('livelli');
   private readonly threads = new CardThreads(this.levels);
@@ -94,6 +98,28 @@ export class Hud {
     // del focus su un pulsante che nessuno ha scelto (con Esc la pausa si apre da tastiera, e l'anello si vedeva).
     const panel = { title: '.titolo-pannello', pause: '.cartellino-pausa', win: '.cartellino-vittoria', end: '.cartellino-fine', none: null }[screen];
     if (panel) document.querySelector<HTMLElement>(panel)?.focus({ preventScroll: true });
+  }
+
+  /** Quale pagina mostra il titolo: l'inizio (pulsanti grandi, comandi, impostazioni) o i cartellini dei livelli. */
+  get titlePage(): 'inizio' | 'livelli' {
+    return this.title.dataset.pagina === 'livelli' ? 'livelli' : 'inizio';
+  }
+
+  showTitlePage(page: 'inizio' | 'livelli'): void {
+    const levels = page === 'livelli';
+    this.title.dataset.pagina = page;
+    $('inizio-azioni').hidden = levels;
+    this.title.querySelector<HTMLElement>('.titolo-piede')!.hidden = levels;
+    this.levels.hidden = !levels;
+    $('titolo-indietro').hidden = !levels;
+    // Cambiando pagina il pulsante col focus sparisce: il focus va al pannello, come all'apertura della schermata.
+    if (!this.title.hidden) this.title.querySelector<HTMLElement>('.titolo-pannello')?.focus({ preventScroll: true });
+  }
+
+  /** Il pulsante principale dell'inizio: "Gioca", "Continua" o "Gioca ancora", e sotto da quale livello. */
+  setPlay(label: string, where: string): void {
+    $('inizio-gioca-testo').textContent = label;
+    $('inizio-dove').textContent = where;
   }
 
   /** Riempie il menu dei livelli: quelli bloccati restano visibili ma non si possono scegliere. */

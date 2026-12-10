@@ -11,7 +11,7 @@ import { Props } from './props';
 import { TABLE_Y, groundCarry, isMovingGround, poseCoins, pushOutOfMovers, steamAt, touchesIron, touchesMoth, touchesNeedle, updateLevel, type Anchor, type Level, type Secret, type Zipline } from './level';
 import { buildLevel, LEVELS } from './levels';
 import { ASSIST_MOVE, DEFAULT_MOVE, restState, stepMovement } from './logic/movement';
-import { emptySave, eraseSave, readSave, recordFinish, recordOf, recordSecret, secretsFound, writeSave } from './logic/save';
+import { emptySave, eraseSave, readSave, recordFinish, recordOf, recordSecret, resumeLevel, secretsFound, writeSave } from './logic/save';
 import { nearestAnchor, swingStep } from './logic/swing';
 import { ZIP, zipStart, zipStep } from './logic/zipline';
 import { steamVelocity } from './logic/steam';
@@ -294,6 +294,9 @@ async function main(): Promise<void> {
         startLevel(i);
       },
     );
+    const resume = resumeLevel(save, LEVELS.length);
+    const label = { nuovo: 'inizio.gioca', continua: 'inizio.continua', finito: 'inizio.rigioca' } as const;
+    hud.setPlay(t(label[resume.kind]), `${resume.level + 1} · ${local(LEVELS[resume.level]!.name)}`);
   }
 
   function startLevel(index: number): void {
@@ -909,7 +912,19 @@ async function main(): Promise<void> {
   showMenu();
   hud.againButton.addEventListener('click', () => startLevel(stage.index));
   hud.nextButton.addEventListener('click', () => startLevel(stage.index + 1));
-  for (const button of hud.menuButtons) button.addEventListener('click', () => setMode('title'));
+  // I pulsanti "Livelli" di pausa, vittoria e fine portano dritti ai cartellini.
+  for (const button of hud.menuButtons) {
+    button.addEventListener('click', () => {
+      hud.showTitlePage('livelli');
+      setMode('title');
+    });
+  }
+  hud.playButton.addEventListener('click', () => {
+    sfx.unlock();
+    startLevel(resumeLevel(save, LEVELS.length).level);
+  });
+  hud.levelsButton.addEventListener('click', () => hud.showTitlePage('livelli'));
+  hud.backButton.addEventListener('click', () => hud.showTitlePage('inizio'));
   hud.resumeButton.addEventListener('click', () => setMode('playing'));
   hud.restartButton.addEventListener('click', () => startLevel(stage.index));
   for (const button of hud.creditsButtons) button.addEventListener('click', showCredits);
@@ -987,6 +1002,8 @@ async function main(): Promise<void> {
   addEventListener('keydown', (e) => {
     if (e.code === 'Escape' && mode === 'playing' && !document.pointerLockElement) setMode('paused');
     else if (e.code === 'Escape' && mode === 'end') setMode('title');
+    // Esc dai cartellini torna all'inizio.
+    else if (e.code === 'Escape' && mode === 'title' && hud.titlePage === 'livelli') hud.showTitlePage('inizio');
     // In pausa Invio riprende, anche senza aver scelto Riprendi con Tab (il focus sta sul cartellino).
     else if (e.code === 'Enter' && mode === 'paused' && !(document.activeElement instanceof HTMLButtonElement)) setMode('playing');
   });

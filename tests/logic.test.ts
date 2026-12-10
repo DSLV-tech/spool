@@ -4,7 +4,7 @@ import { STEAM_RISE, steamVelocity } from '../src/logic/steam';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_MOVE, restState, stepMovement, type MoveInput } from '../src/logic/movement';
 import { nearestAnchor, swingStep } from '../src/logic/swing';
-import { emptySave, eraseSave, LEGACY_KEY, readSave, recordFinish, recordOf, recordSecret, SAVE_KEY, secretsFound } from '../src/logic/save';
+import { emptySave, eraseSave, LEGACY_KEY, readSave, recordFinish, recordOf, recordSecret, resumeLevel, SAVE_KEY, secretsFound } from '../src/logic/save';
 import { DEFAULT_KEYS, keyLabel, parseKeys, rebind } from '../src/logic/keys';
 import { detectLang, format, STRINGS, type Key } from '../src/logic/strings';
 import { gameFinished, gameSummary } from '../src/logic/summary';
@@ -89,6 +89,15 @@ describe('filo', () => {
 
 describe('salvataggio', () => {
   const store = (items: Record<string, string>) => ({ getItem: (k: string) => items[k] ?? null });
+
+  it('il menu iniziale riprende dal primo livello aperto e mai finito', () => {
+    expect(resumeLevel(emptySave(), 6)).toEqual({ level: 0, kind: 'nuovo' });
+    let save = recordFinish(emptySave(), 0, 50, 20, 6, 28);
+    save = recordFinish(save, 1, 60, 20, 6, 23);
+    expect(resumeLevel(save, 6)).toEqual({ level: 2, kind: 'continua' });
+    for (let i = 2; i < 6; i++) save = recordFinish(save, i, 60, 20, 6, 20);
+    expect(resumeLevel(save, 6)).toEqual({ level: 0, kind: 'finito' });
+  });
 
   it('regge dati rovinati', () => {
     expect(readSave(store({ [SAVE_KEY]: '{non json' }))).toEqual({ levels: [], unlocked: 1 });

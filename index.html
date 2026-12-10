@@ -64,14 +64,21 @@
       </div>
     </div>
 
-    <section class="schermata schermata-titolo" id="titolo">
+    <section class="schermata schermata-titolo" id="titolo" data-pagina="inizio">
       <div class="titolo-arte" aria-hidden="true"></div>
       <div class="titolo-pannello" tabindex="-1">
         <header class="marchio">
           <h1 class="logo"><img src="/src/img/logo.webp" alt="Spool" width="900" height="479" decoding="async"></h1>
-          <p class="sottotitolo" data-t="sottotitolo">Un rocchetto di filo nella sartoria gigante. Raggiungi il ditale d'oro.</p>
         </header>
-        <div id="livelli" class="livelli" aria-label="Livelli" data-t-aria="livelli"></div>
+        <!-- Due pagine nello stesso pannello (Hud.titlePage): l'inizio con i pulsanti grandi, poi i cartellini dei livelli. -->
+        <nav class="inizio-azioni" id="inizio-azioni" aria-label="Menu" data-t-aria="inizio.menu">
+          <button class="bottone grande" id="inizio-gioca"><span class="inizio-voce" id="inizio-gioca-testo">Gioca</span><small class="inizio-dove" id="inizio-dove"></small></button>
+          <button class="bottone secondario grande" id="inizio-livelli"><svg class="icona" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="4.5" cy="6.5" r="1.6" fill="currentColor"/><circle cx="4.5" cy="12" r="1.6" fill="currentColor"/><circle cx="4.5" cy="17.5" r="1.6" fill="currentColor"/></svg><span data-t="livelli">Livelli</span></button>
+        </nav>
+        <div id="livelli" class="livelli" aria-label="Livelli" data-t-aria="livelli" hidden></div>
+        <div class="titolo-indietro" id="titolo-indietro" hidden>
+          <button class="bottone tenue piccolo" id="inizio-indietro"><svg class="icona" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-t="inizio.indietro">Indietro</span></button>
+        </div>
         <!-- Due linguette uguali: aprono sotto di sé i comandi o le impostazioni (una per volta, vedi Hud). -->
         <div class="titolo-piede">
           <div class="linguette">

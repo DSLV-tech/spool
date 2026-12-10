@@ -468,9 +468,23 @@ h1.logo img {
   filter: drop-shadow(0 10px 14px rgb(59 36 24 / 0.35));
   transform: rotate(-2deg);
 }
-.sottotitolo { margin: 0; font-size: 18px; font-weight: 600; max-width: 30ch; color: var(--inchiostro-tenue); }
 
 .livelli { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 10px; width: 100%; }
+/* Le regole per schermo danno `display` ai blocchi del pannello: `hidden` deve vincere su tutte. */
+.titolo-pannello [hidden] { display: none !important; }
+
+/* Menu iniziale (data-pagina="inizio"): due pulsanti grandi sotto il logo, poi Comandi e Impostazioni.
+   "Livelli" cambia pagina nello stesso pannello: spariscono i pulsanti, compaiono i cartellini e "Indietro". */
+.inizio-azioni { display: flex; flex-direction: column; gap: 16px; width: min(340px, 100%); margin-block: 4px 8px; }
+.bottone.grande { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; font-size: 25px; }
+#inizio-gioca { flex-direction: column; gap: 0; min-height: 76px; padding-block: 10px; }
+.inizio-voce { font-size: 30px; line-height: 1.1; }
+.inizio-dove { font-size: 14px; font-weight: 700; opacity: 0.85; }
+.inizio-dove:empty { display: none; }
+.titolo-indietro { display: flex; justify-content: center; width: 100%; }
+.titolo-indietro .bottone { display: inline-flex; align-items: center; gap: 6px; padding-inline: 18px 24px; }
+/* Il blocco che compare cambiando pagina entra come il pannello, solo più svelto. */
+.inizio-azioni, .titolo-piede, .livelli, .titolo-indietro { animation: entra 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
 
 /* Il filo tra i cartellini (src/cardthread.ts): dietro ai cartoncini, sporge ai lati. */
 .filo-cartellini {
@@ -1110,14 +1124,13 @@ h1.logo img {
   h2 { font-size: 42px; }
 }
 @media (max-height: 760px) {
-  .sottotitolo { display: none; }
   /* Le schede vanno a capo e sono più alte: il logo cede un po' di posto. */
   h1.logo img { width: min(420px, 100%, 25vh); }
   .scheda-livello { padding-block: 17px 10px; }
 }
 /* Sei cartellini in colonna in uno schermo basso: la descrizione cede il posto. */
 @media (max-width: 699px) and (max-height: 860px) {
-  .scheda-descrizione, .sottotitolo { display: none; }
+  .scheda-descrizione { display: none; }
   h1.logo img { width: min(420px, 100%, 24vh); }
 }
 /* Telefoni bassi in verticale (360 × 640): sei cartellini stretti, miniatura e numero più piccoli. */
@@ -1130,6 +1143,7 @@ h1.logo img {
   .scheda-numero { width: 22px; height: 22px; font-size: 12px; left: 3px; bottom: 3px; }
   .scheda-cucito { --d: 22px; left: 3px; bottom: 3px; }
   .linguetta { min-height: 40px; padding-block: 6px; }
+  .inizio-azioni { gap: 12px; }
 }
 /* Telefono in orizzontale: il marchio e le impostazioni a sinistra, i cartellini a destra. */
 @media (max-height: 560px) and (orientation: landscape) {
@@ -1147,7 +1161,17 @@ h1.logo img {
   .titolo-pannello .marchio { grid-area: marchio; }
   /* Sei cartellini in tre righe: due colonne anche qui (il filo va a zig-zag come sugli schermi larghi). */
   .titolo-pannello .livelli { grid-area: livelli; display: grid; grid-template-columns: 1fr 1fr; gap: 7px 12px; }
-  .titolo-pannello .titolo-piede { grid-area: piede; }
+  .titolo-pannello .titolo-piede, .titolo-pannello .titolo-indietro { grid-area: piede; }
+  /* All'inizio: il marchio a sinistra, pulsanti e linguette a destra. */
+  #titolo[data-pagina='inizio'] .titolo-pannello {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: 'marchio azioni' 'marchio piede';
+    width: min(640px, 100% - 32px);
+  }
+  .titolo-pannello .inizio-azioni { grid-area: azioni; justify-self: center; gap: 12px; margin: 0; }
+  .bottone.grande { min-height: 52px; font-size: 20px; }
+  #inizio-gioca { min-height: 60px; }
+  .inizio-voce { font-size: 24px; }
   h1.logo img { width: min(300px, 100%); }
   /* La colonna di sinistra è stretta: Comandi e Impostazioni uno sopra l'altro. */
   .linguette { grid-template-columns: 1fr; gap: 6px; }
@@ -1166,8 +1190,13 @@ h1.logo img {
 @media (min-width: 700px) and (min-height: 561px) {
   .titolo-pannello { width: min(960px, 100% - 48px); }
   .livelli { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 40px; }
-  .sottotitolo { max-width: none; }
   .titolo-piede { width: min(520px, 100%); }
+  #titolo[data-pagina='inizio'] .titolo-pannello { width: min(560px, 100% - 48px); }
+}
+
+/* All'inizio non ci sono i cartellini: il logo si riprende il posto (non col telefono in orizzontale). */
+@media (min-height: 561px) {
+  #titolo[data-pagina='inizio'] h1.logo img { width: min(420px, 100%, 46vh); }
 }
 
 /* Vittoria su schermi bassi: tondo più piccolo e titolo più corto, perché stia tutto senza scorrere. */
@@ -1205,6 +1234,7 @@ h1.logo img {
   .cartellino-livello.nega * { animation: none; }
   .scheda-livello.oscilla { animation: none; }
   .cartellino, .titolo-pannello, .vittoria-arte, .hud-suggerimento { animation: none; }
+  .inizio-azioni, .titolo-piede, .livelli, .titolo-indietro { animation: none; }
 }
 
 /* ------------------------------------------------------------------ comandi touch */
