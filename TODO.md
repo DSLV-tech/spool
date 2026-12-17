@@ -272,8 +272,15 @@ Confronto fra le skill in `.claude/skills/` e il codice, in ordine di importanza
       e testa sono solide; dal lancio del filo Spool attraversa quelli della sua teleferica finché non ne è uscito,
       perché appeso sta sotto la testa. La sonda della camera ignora le aste (`THIN_GROUPS` / `CAMERA_GROUPS`).
       In console `__spool.watchInside()` registra, passo per passo, dove Spool entra in un collider
-- [ ] Sul bottone piccolo che sale (livello 1, il primo dopo la pila di stoffe) Spool affonda di 5 cm
-- [ ] Salto: correzione sugli spigoli e velocità azzerata quando si sbatte la testa (non si leggono i contatti in alto)
+- [x] Sui bottoni mobili Spool restava per tutto il viaggio alla quota dell'atterraggio: da 0,5 cm a 7 cm sopra la
+      cima secondo il momento del salto (misurato sul primo bottone piccolo del livello 1, 28 fasi), 30 cm dopo un
+      teletrasporto. Ora a bordo i piedi tornano a filo della cima a ogni passo (`groundUnder` in `main.ts`):
+      0,02 (il margine del controller) in tutte le fasi
+- [x] ~~Salto: correzione sugli spigoli e velocità azzerata quando si sbatte la testa~~: misurato, non serve.
+      La capsula di Spool sale già da sola su un bordo che arriva fino a ~0,2 sotto i piedi; quando la parete lo
+      ferma i piedi sono già 0,6 sotto la cima, e alzarlo di tanto in un passo si vedrebbe come uno scatto (provato
+      e tolto). La testata azzera già la velocità (`fixedStep`), e nei livelli 1–4 non c'è un soffitto raggiungibile:
+      l'unico basso è il puntaspilli sopra il tavolo, che è zona di caduta
 - [x] Gamepad: zona morta sul raggio, non asse per asse (tagliava le diagonali e incollava il movimento agli assi).
       `radialDeadzone` in `src/logic/stick.ts`, usata da tutte e due le levette del gamepad e dalla levetta del tocco;
       oltre la zona morta (0,18) la spinta riparte da 0. **Mai provato con un gamepad vero**

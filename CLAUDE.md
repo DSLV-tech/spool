@@ -163,7 +163,7 @@ Provato anche a mano.
    lo spostamento, e lascia attraversare i pezzi in moto (il manico del ferro). Non tornare ai corpi cinematici.
 2. **Chi sta su una piattaforma mobile** (`riding` in `fixedStep`) si sposta del passo esatto della
    piattaforma (`groundCarry`), senza la spinta in giù di terra, e il controller esclude quel collider con
-   un `filterPredicate`. Il raggio verso il basso (`groundCollider`) ricontrolla a ogni passo che sia ancora lì,
+   un `filterPredicate`. Il raggio verso il basso (`groundUnder`) ricontrolla a ogni passo che sia ancora lì e rimette i piedi a filo della cima,
    **prima** di `updateLevel`: dopo, una piattaforma veloce in discesa sarebbe già fuori dalla sua portata.
 3. **Il tempo comanda tutto ciò che si muove** (`simTime`, azzerato a ogni partenza): bottoni, metri, aghi
    e ferro dipendono solo dal tempo, così una ripartenza rifà la stessa sequenza e il bot è deterministico.

@@ -47,6 +47,8 @@ import { Motion } from './interp';
 const loading = new Loading(3);
 
 const FIXED_DT = 1 / 60;
+/** Spazio che il character controller lascia fra Spool e ciò che tocca. */
+const CONTROLLER_OFFSET = 0.02;
 const THREAD_RANGE = 10;
 const SWING_PUSH = 9;
 const RELEASE_BOOST = 6;
@@ -178,7 +180,7 @@ async function main(): Promise<void> {
       R.RigidBodyDesc.kinematicPositionBased().setTranslation(level.spawn.x, level.spawn.y, level.spawn.z),
     );
     const collider = world.createCollider(R.ColliderDesc.capsule(PLAYER_HALF_HEIGHT, PLAYER_RADIUS), body);
-    const controller = world.createCharacterController(0.02);
+    const controller = world.createCharacterController(CONTROLLER_OFFSET);
     controller.setUp({ x: 0, y: 1, z: 0 });
     controller.setMaxSlopeClimbAngle(THREE.MathUtils.degToRad(50));
     controller.setMinSlopeSlideAngle(THREE.MathUtils.degToRad(55));
@@ -509,8 +511,8 @@ async function main(): Promise<void> {
     return hit ? p.y + 0.05 - hit.timeOfImpact + 0.02 : null;
   };
 
-  /** Il collider su cui Spool poggia i piedi, se tocca terra. */
-  function groundCollider(): RAPIER.Collider | null {
+  /** Il collider su cui Spool poggia i piedi, se tocca terra, e lo spazio fra i piedi e la sua cima. */
+  function groundUnder(): { collider: RAPIER.Collider; gap: number } | null {
     if (!grounded) return null;
     const hit = stage.world.castRay(
       new R.Ray(pos, { x: 0, y: -1, z: 0 }),
@@ -520,7 +522,7 @@ async function main(): Promise<void> {
       undefined,
       stage.collider,
     );
-    return hit?.collider ?? null;
+    return hit ? { collider: hit.collider, gap: hit.timeOfImpact - PLAYER_FOOT } : null;
   }
 
   function fixedStep(dt: number): void {
@@ -533,7 +535,8 @@ async function main(): Promise<void> {
     // Prima si guarda cosa c'è sotto i piedi, poi si muove il livello: se il raggio partisse dopo, un
     // bottone che scende più in fretta della sua portata in un passo (l'ascensore a ~18 u/s) non verrebbe
     // più trovato e Spool si staccherebbe cadendo. `groundCarry` usa poi lo spostamento appena fatto.
-    const ground = groundCollider();
+    const under = groundUnder();
+    const ground = under?.collider ?? null;
     updateLevel(level, simTime, dt);
     // Terreno che si muove sotto i piedi (bottone, metro girevole, stoffa, ferro): il suo spostamento si somma al nostro.
     const carry = ground ? groundCarry(level, ground, pos, dt) : new THREE.Vector3();
@@ -656,9 +659,12 @@ async function main(): Promise<void> {
       // `carry` esatto, senza la spinta in giù che tiene incollati a terra, e il controller non guarda il suo
       // collider. Il controller di Rapier, a contatto con un corpo cinematico in moto, a un passo blocca e al
       // successivo raddoppia lo spostamento: Spool scivolerebbe via o ci passerebbe attraverso.
-      // Il raggio verso il basso di groundCollider ricontrolla a ogni passo che la piattaforma sia ancora lì.
+      // Il raggio verso il basso di groundUnder ricontrolla a ogni passo che la piattaforma sia ancora lì.
+      // A bordo i piedi si rimettono a filo della cima (col margine del controller): lo spazio che c'era
+      // all'atterraggio, sopra o dentro il bottone di qualche centimetro, altrimenti resterebbe per tutto il viaggio.
       const riding = platform !== null && move.vy <= 0;
-      desired = new THREE.Vector3(move.vx * dt, riding ? 0 : move.vy * dt, move.vz * dt).add(carry);
+      const settle = riding && under ? CONTROLLER_OFFSET - under.gap : 0;
+      desired = new THREE.Vector3(move.vx * dt, riding ? settle : move.vy * dt, move.vz * dt).add(carry);
       controller.computeColliderMovement(
         collider,
         desired,
