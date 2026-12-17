@@ -49,6 +49,9 @@ export interface BotApi {
 type XZ = [number, number];
 type Target = XZ | ((s: BotState) => XZ);
 
+/** I ditali dei checkpoint sono pieni: ci si ferma accanto, dentro il raggio che li accende (1,4). */
+const CHECKPOINT_TOL = 1.1;
+
 type Step =
   /** Con `keep` non si ferma all'arrivo: per le tappe in fila lungo una curva. */
   | { kind: 'walk'; label: string; to: Target; tol?: number; run?: boolean; keep?: boolean }
@@ -112,7 +115,7 @@ const sartoria = (): Step[] => [
   { kind: 'jump', label: 'terzo bottone', to: mover(2), at: 9, land: 1.1 },
   { kind: 'wait', label: 'attesa allineamento', hold: mover(2), until: (s) => Math.abs(s.movers[2]![0]!) < 0.4 },
   { kind: 'jump', label: 'rocchetto della ripartenza', to: [0, -52.5], at: 9, land: 2 },
-  { kind: 'walk', label: 'primo ditale', to: [-1.2, -52.5] },
+  { kind: 'walk', label: 'primo ditale', to: [-1.2, -52.5], tol: CHECKPOINT_TOL },
   { kind: 'walk', label: 'bottone sul rocchetto', to: [1.3, -52.5] },
   { kind: 'walk', label: 'bordo verso il puntaspilli', to: [0, -54.3] },
   { kind: 'jump', label: 'puntaspilli', to: [0, -59], at: 4.6, land: 1.6 },
@@ -122,7 +125,7 @@ const sartoria = (): Step[] => [
   { kind: 'swing', label: 'secondo spillo', leap: false, grabAfter: 22, releaseZ: -83.6 },
   { kind: 'land', label: 'grande ditale', to: [0, -86], land: 2.4 },
   { kind: 'walk', label: 'bottone sul ditale', to: [-1.2, -86] },
-  { kind: 'walk', label: 'secondo ditale', to: [1.3, -86] },
+  { kind: 'walk', label: 'secondo ditale', to: [1.3, -86], tol: CHECKPOINT_TOL },
   { kind: 'walk', label: 'inizio lama', to: [-0.9, -88.4] },
   { kind: 'walk', label: 'lama sinistra', to: blade(-1, -90.6), tol: 0.3 },
   { kind: 'walk', label: 'incrocio', to: blade(-1, -96.3), tol: 0.3 },
@@ -209,7 +212,7 @@ const macchina = (): Step[] => {
     { kind: 'jump', label: 'gradino di bottoni', to: [9, 14.5], at: 3.4, land: 1.3 },
     { kind: 'jump', label: 'ditale gradino', to: [12.5, 14.5], at: 3.4, land: 0.9 },
     { kind: 'jump', label: 'piano di lavoro', to: [13, 10.4], at: 9, land: 2 },
-    { kind: 'walk', label: 'ditale sul piano', to: [15, 8] },
+    { kind: 'walk', label: 'ditale sul piano', to: [15, 8], tol: CHECKPOINT_TOL },
     { kind: 'walk', label: 'imbocco della stoffa', to: [11.5, 0], tol: 0.4 },
     { kind: 'walk', label: 'bottone sulla stoffa', to: [3, 0], run: true },
     { kind: 'jump', label: 'salto della pila (bottone in volo)', to: [-1.5, 0], at: 3.6, run: true, land: 2 },
@@ -439,7 +442,7 @@ const manichino = (): Step[] => {
     { kind: 'walk', label: 'bordo verso il terzo rocchetto', to: [0.7, -7.9], tol: 0.3 },
     { kind: 'jump', label: 'terzo rocchetto', to: [2.5, -11.5], at: 4.6, land: 1 },
     { kind: 'reel', label: 'prima bobina, sulla torre', to: [3.5, -16.5], land: 1.6 },
-    { kind: 'walk', label: 'ditale sulla torre', to: [4.9, -17.2] },
+    { kind: 'walk', label: 'ditale sulla torre', to: [4.9, -17.2], tol: CHECKPOINT_TOL },
     { kind: 'walk', label: 'bottone sulla torre', to: [2.4, -17.2] },
     { kind: 'walk', label: 'bordo della torre', to: [3.26, -18.6], tol: 0.25 },
     { kind: 'jump', label: 'primo giro di metro', to: xz(onTape(tapeA, 0.35)), at: 9, land: 1.5 },
@@ -509,7 +512,7 @@ const finale = (): Step[] => [
     until: (s) => s.pos[2]! < -26.5 && Math.abs(alongZ(s)) < 0.08,
   },
   { kind: 'jump', label: 'rocchetto dopo il metro', to: [0, -31.5], at: 9, land: 1.2 },
-  { kind: 'walk', label: 'ditale', to: [1.3, -31.5] },
+  { kind: 'walk', label: 'ditale', to: [1.3, -31.5], tol: CHECKPOINT_TOL },
   { kind: 'walk', label: 'bottone sul rocchetto', to: [-1.3, -31.5] },
   { kind: 'walk', label: 'bordo verso la spugna', to: [0, -33.4], tol: 0.25 },
   { kind: 'jump', label: 'giù sulla spugna', to: [0, -38.4], at: 9, land: 2 },

@@ -178,7 +178,9 @@ function macchina(b: Builder): void {
   for (const x of [5, 0, -6, -12, -18]) b.collectible(x, x === 0 || x === -12 ? 5 : 4.2, 0);
   b.needle(-32, 0, 3.2, 10, 0.7); // la punta arriva sulla piastra
   b.collectible(-28, 4.2, 0);
-  b.checkpoint(-34.2, 3.2, 0); // sulla piastra dell'ago
+  // Sulla piastra, prima dell'ago e verso il bordo del corridoio: il ditale è pieno, al centro chiuderebbe il
+  // passaggio e dopo l'ago starebbe sotto il salto per l'ascensore.
+  b.checkpoint(-30.5, 3.2, 0.85);
 
   // 4. L'ascensore: un bottone infilato su un filo teso, dal piano di lavoro fin sopra la testa.
   // Sosta 3 s in basso (per salirci), sale in 4 s, sosta 2,5 s in cima (per scendere), torna giù in 3,5 s:
@@ -474,7 +476,8 @@ function manichino(b: Builder): void {
   for (const a of [0.8, 1.45, 2.6]) coin(onTape(tapeA, a));
   const pinA = onTape(tapeA, 2.05, 0.75);
   b.uprightPin(pinA.x, pinA.y, pinA.z);
-  const endA = onTape(tapeA, tapeA.a1 - 0.25);
+  // Verso il bordo esterno del metro: il ditale è pieno e al centro chiuderebbe il passaggio.
+  const endA = onTape(tapeA, tapeA.a1 - 0.25, 0.85);
   b.checkpoint(endA.x, endA.y, endA.z);
 
   // 4. La seconda bobina, piantata nella schiena: tira su fino al secondo giro di metro.
@@ -489,7 +492,7 @@ function manichino(b: Builder): void {
   const pinB2 = onTape(tapeB, 5.47, 0.75);
   b.uprightPin(pinB1.x, pinB1.y, pinB1.z);
   b.uprightPin(pinB2.x, pinB2.y, pinB2.z);
-  const endB = onTape(tapeB, tapeB.a1 - 0.2);
+  const endB = onTape(tapeB, tapeB.a1 - 0.2, 0.85);
   b.checkpoint(endB.x, endB.y, endB.z);
 
   // 6. La terza bobina, su uno spillo piantato di sbieco nella spalla destra.

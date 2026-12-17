@@ -1245,7 +1245,11 @@ export class Builder {
     thimble.position.set(x, y, z);
     const metal = restyle(thimble, 'ditale', () => {});
     this.add(thimble);
-    this.level.checkpoints.push({ pos: new THREE.Vector3(x, y + 1.2, z), metal, active: false });
+    // Il ditale è pieno (raggio 0,42, alto 0,7, come il modello a questa scala): non lo si attraversa.
+    const h = 0.7;
+    this.world.createCollider(this.R.ColliderDesc.cylinder(h / 2, 0.42).setTranslation(x, y + h / 2, z));
+    // Si riparte in piedi sulla cima: il centro di Spool sta mezza capsula (0,75) più su, con un filo di margine.
+    this.level.checkpoints.push({ pos: new THREE.Vector3(x, y + h + 0.8, z), metal, active: false });
   }
 
   goal(x: number, y: number, z: number): void {

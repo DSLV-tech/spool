@@ -39,7 +39,7 @@ Online su https://dslv-tech.github.io/spool/ (repository `DSLV-tech/spool`): `.g
 build e pubblica a ogni push su `main`.
 
 Stato alla consegna: unit test, e2e e build passano. Il bot finisce tutti i livelli con tutti i bottoni e
-0 cadute (livello 1: 28/28 in 54 s; livello 2: 23/23 in 62 s; livello 3: 25/25 in 46,4 s; livello 4: 18/18 in 38,5 s; livello 5: 17/17 in 31,7 s; livello 6: 22/22 in 51,7 s).
+0 cadute (livello 1: 28/28 in 54 s; livello 2: 23/23 in 62,9 s; livello 3: 25/25 in 46,4 s; livello 4: 18/18 in 38,5 s; livello 5: 17/17 in 31,7 s; livello 6: 22/22 in 51,7 s).
 
 **Teleferica** (`Builder.zipline`, logica in `src/logic/zipline.ts`): un filo fra le teste di due spilli, con una
 carrucola che è un aggancio (`Anchor.zip`). Lanciato il filo, Spool viene tirato sotto la carrucola e scende; in fondo
