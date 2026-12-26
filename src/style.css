@@ -708,6 +708,9 @@ h1.logo img {
 .scheda-livello:disabled .scheda-record { color: var(--inchiostro-tenue); }
 
 .titolo-piede { width: 100%; }
+/* Come installarlo, sul telefono (src/install.ts): solo nella pagina iniziale. */
+.installa { margin: 10px 0 0; font-size: 13px; font-weight: 700; line-height: 1.35; text-align: center; text-wrap: balance; color: var(--inchiostro-tenue); }
+#titolo[data-pagina='livelli'] .installa { display: none; }
 /* Comandi e Impostazioni: due linguette di pari misura, alte abbastanza per il dito. */
 .linguette { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .linguetta {

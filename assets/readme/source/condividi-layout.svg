@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <title>Spool</title>
+  <desc>Sorgente di public/condividi.jpg, l'immagine del link condiviso (og:image in index.html): il titolo del gioco e il logo. Si apre in Chrome a 1200x630, si fotografa e si salva in JPEG.</desc>
+  <defs>
+    <radialGradient id="luce"><stop offset="0" stop-color="#fff3dc" stop-opacity="0.75"/><stop offset="1" stop-color="#fff3dc" stop-opacity="0"/></radialGradient>
+  </defs>
+  <image href="../../../src/img/titolo.webp" x="0" y="-14" width="1200" height="675"/>
+  <ellipse cx="850" cy="265" rx="400" ry="250" fill="url(#luce)"/>
+  <image href="../../../src/img/logo.webp" x="545" y="105" width="610" height="325"/>
+</svg>

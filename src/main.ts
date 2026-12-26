@@ -32,6 +32,7 @@ import { readSettings, SWITCHES, THREAD_COLORS, unlockedColors, writeSettings, t
 import { Bursts } from './burst';
 import { GHOST_KEY, ghostAt, GhostRecorder, readGhosts, writeGhosts } from './logic/ghost';
 import { medalFor, nextMedal, type Medal } from './logic/medals';
+import { installHint } from './install';
 import { applyLang, currentLang, local, t } from './i18n';
 import { DEFAULT_KEYS, keyLabel, rebind, type KeyAction } from './logic/keys';
 import { detectLang, LANGS, STRINGS, type Key } from './logic/strings';
@@ -116,6 +117,12 @@ const usable = (anchors: readonly Anchor[]): Anchor[] => anchors.filter((a) => !
 async function main(): Promise<void> {
   // La lingua prima di tutto: anche "Caricamento…" deve uscire in quella giusta.
   let settings = readSettings(localStorage);
+  const install = installHint();
+  if (install) {
+    const line = document.querySelector<HTMLElement>('#installa')!;
+    line.dataset.t = install; // il testo lo scrive applyLang, nella lingua scelta
+    line.hidden = false;
+  }
   applyLang(settings.lang ?? detectLang(navigator.languages));
   // Rapier si carica qui e non con un import statico: il suo WASM si avvia all'import, e se fallisce
   // l'errore deve arrivare al catch in fondo (messaggio "serve WebAssembly"), non bloccare tutta la pagina.

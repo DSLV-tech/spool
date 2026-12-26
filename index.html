@@ -4,6 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Spool</title>
+    <!-- Anteprima del link condiviso (WhatsApp e simili): vogliono indirizzi completi. -->
+    <meta name="description" content="Corri, salta e dondolati al tuo filo in una sartoria gigante, fino al ditale d'oro. Platform 3D nel browser, anche da telefono." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Spool" />
+    <meta property="og:title" content="Spool — il rocchetto di filo vivente" />
+    <meta property="og:description" content="Corri, salta e dondolati al tuo filo in una sartoria gigante, fino al ditale d'oro. Platform 3D nel browser, anche da telefono." />
+    <meta property="og:url" content="https://dslv-tech.github.io/spool/" />
+    <meta property="og:image" content="https://dslv-tech.github.io/spool/condividi.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Spool, un rocchetto rosso con gli occhi, sul tavolo di una sartoria al tramonto" />
+    <meta property="og:locale" content="it_IT" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%224%22 y=%223%22 width=%2224%22 height=%225%22 rx=%222%22 fill=%22%23b07a48%22/%3E%3Crect x=%227%22 y=%228%22 width=%2218%22 height=%2216%22 fill=%22%23c8372d%22/%3E%3Crect x=%224%22 y=%2224%22 width=%2224%22 height=%225%22 rx=%222%22 fill=%22%23b07a48%22/%3E%3C/svg%3E" />
     <!-- Installabile dal browser (Aggiungi alla schermata Home): parte a tutto schermo, senza barra dell'indirizzo. -->
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -85,6 +98,8 @@
             <button class="linguetta" aria-expanded="false" aria-controls="guida" data-t="comandi">Comandi</button>
             <button class="linguetta" aria-expanded="false" aria-controls="impostazioni-titolo" data-t="impostazioni">Impostazioni</button>
           </div>
+          <!-- Solo sul telefono, se non è già installato (src/install.ts). -->
+          <p class="installa" id="installa" hidden></p>
           <div class="guida" id="guida" hidden>
             <!-- Tasti riassegnabili: le righe le scrive Hud.renderKeys. -->
             <div class="comandi-tastiera">

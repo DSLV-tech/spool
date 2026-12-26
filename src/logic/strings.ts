@@ -18,6 +18,8 @@ const it = {
   'inizio.rigioca': 'Gioca ancora',
   'inizio.indietro': 'Indietro',
   caricamento: 'Caricamento…',
+  'installa.apple': 'Come app: Condividi (o •••) → «Aggiungi alla schermata Home»',
+  'installa.android': 'Come app: menu ⋮ → «Aggiungi a schermata Home»',
   comandi: 'Comandi',
   impostazioni: 'Impostazioni',
 
@@ -163,6 +165,8 @@ const en: Record<Key, string> = {
   'inizio.rigioca': 'Play again',
   'inizio.indietro': 'Back',
   caricamento: 'Loading…',
+  'installa.apple': 'As an app: Share (or •••) → “Add to Home Screen”',
+  'installa.android': 'As an app: ⋮ menu → “Add to Home screen”',
   comandi: 'Controls',
   impostazioni: 'Settings',
 
