@@ -19,6 +19,8 @@ type Rapier = typeof RAPIER;
 
 /** Il piano del tavolo: tutto poggia qui, ed è coperto di spilli caduti. */
 export const TABLE_Y = -8;
+/** Raggio del cerchio che segnala un aggancio. */
+export const ANCHOR_RING_RADIUS = 0.95;
 
 /**
  * Piattaforma che va e viene. I suoi collider non hanno un corpo rigido: li spostiamo noi a ogni passo.
@@ -548,7 +550,7 @@ export class Builder {
   /** Il cerchio che segnala l'aggancio più vicino: si accende e guarda la camera (vedi `main.ts`). */
   private anchorRing(pos: THREE.Vector3): THREE.Mesh {
     const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.95, 0.06, 8, 40),
+      new THREE.TorusGeometry(ANCHOR_RING_RADIUS, 0.06, 8, 40),
       new THREE.MeshBasicMaterial({ color: '#fff4e3', transparent: true, opacity: 0 }),
     );
     ring.position.copy(pos);

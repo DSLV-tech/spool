@@ -53,6 +53,12 @@ export class Sfx {
     void this.ctx.resume();
   }
 
+  /** Pagina nascosta (altra app, altra scheda): tutto l'audio si ferma, e riprende da lì quando si torna. */
+  setHidden(hidden: boolean): void {
+    // Se il browser rifiuta di ripartire senza un gesto, ci pensa `unlock` al primo tocco.
+    void (hidden ? this.ctx?.suspend() : this.ctx?.resume())?.catch(() => {});
+  }
+
   /** Musica del livello `index`, o null per il silenzio (menu, vittoria). */
   playMusic(index: number | null): void {
     const ctx = this.ctx;

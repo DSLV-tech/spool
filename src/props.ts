@@ -54,7 +54,18 @@ const isStandard = (m: THREE.Material): m is THREE.MeshStandardMaterial => m ins
  * I materiali con un nome noto ricevono qui le texture disegnate dal gioco.
  */
 export class Props {
-  private constructor(private readonly nodes: Map<PropName, THREE.Object3D>) {}
+  /** Le geometrie dei modelli, condivise da tutte le copie e da tutti i livelli: non vanno mai liberate. */
+  readonly geometries: ReadonlySet<THREE.BufferGeometry>;
+
+  private constructor(private readonly nodes: Map<PropName, THREE.Object3D>) {
+    const geometries = new Set<THREE.BufferGeometry>();
+    for (const node of nodes.values()) {
+      node.traverse((o) => {
+        if (o instanceof THREE.Mesh) geometries.add(o.geometry);
+      });
+    }
+    this.geometries = geometries;
+  }
 
   static async load(url: string): Promise<Props> {
     // Il GLB è compresso con meshopt (blender/compress.mjs).
