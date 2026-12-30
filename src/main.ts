@@ -8,7 +8,7 @@ import { formatTime, Hud } from './hud';
 import type { BotApi, BotReport } from './dev/bot';
 import { Input } from './input';
 import { Props } from './props';
-import { TABLE_Y, groundCarry, isMovingGround, poseCoins, pushOutOfMovers, steamAt, touchesIron, touchesMoth, touchesNeedle, updateLevel, type Anchor, type Level, type Secret, type Zipline } from './level';
+import { ANCHOR_RING_RADIUS, TABLE_Y, groundCarry, isMovingGround, poseCoins, pushOutOfMovers, steamAt, touchesIron, touchesMoth, touchesNeedle, updateLevel, type Anchor, type Level, type Secret, type Zipline } from './level';
 import { buildLevel, LEVELS } from './levels';
 import { ASSIST_MOVE, DEFAULT_MOVE, restState, stepMovement } from './logic/movement';
 import { emptySave, eraseSave, readSave, recordFinish, recordOf, recordSecret, resumeLevel, secretsFound, writeSave } from './logic/save';
@@ -106,6 +106,8 @@ interface Ride {
   pulling: number;
 }
 
+/** Il cerchio degli agganci non supera mai questa frazione dell'altezza dello schermo. */
+const RING_MAX_VIEW = 0.25;
 /** Velocità (m/s) con cui il filo tira Spool sotto la carrucola. */
 const ZIP_PULL = 16;
 /** Di quanto (radianti) la camera si sposta di lato rispetto al filo della teleferica. */
@@ -113,6 +115,18 @@ const ZIP_CAMERA_SIDE = 0.75;
 
 /** Gli agganci che si possono prendere: una carrucola solo quando è in cima, ferma ad aspettare. */
 const usable = (anchors: readonly Anchor[]): Anchor[] => anchors.filter((a) => !a.zip || a.zip.s < 0.05);
+
+/**
+ * Libera dalla memoria della GPU le geometrie di un livello lasciato: three.js non lo fa da solo, e a ogni cambio di
+ * livello ne restavano una cinquantina. Quelle dei modelli (`shared`) servono anche al livello nuovo e restano.
+ */
+function freeGeometries(scene: THREE.Scene, shared: ReadonlySet<THREE.BufferGeometry>): void {
+  scene.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    if (o instanceof THREE.InstancedMesh) o.dispose();
+    if (!shared.has(o.geometry)) o.geometry.dispose();
+  });
+}
 
 async function main(): Promise<void> {
   // La lingua prima di tutto: anche "Caricamento…" deve uscire in quella giusta.
@@ -216,6 +230,7 @@ async function main(): Promise<void> {
     const old = stage;
     occlusion.clear();
     stage = buildStage(index);
+    freeGeometries(old.scene, props.geometries);
     old.world.free();
   }
 
@@ -723,7 +738,7 @@ async function main(): Promise<void> {
         respawnPoint.copy(c.pos);
         sfx.checkpoint();
         bursts.emit(c.pos.clone().setY(c.pos.y + 1), 24, '#ffd166', 5, 2);
-        hud.flash('Si riparte da qui');
+        hud.flash(t('avviso.ripartenza'));
       }
     }
     if (pos.distanceTo(level.goal.pos) < 1.6) {
@@ -801,7 +816,9 @@ async function main(): Promise<void> {
       const mat = a.ring.material as THREE.MeshBasicMaterial;
       mat.opacity = THREE.MathUtils.lerp(mat.opacity, show ? 0.9 : 0, 1 - Math.exp(-dt * 10));
       a.ring.lookAt(camera.position);
-      a.ring.scale.setScalar(1 + Math.sin(t * 6) * 0.08);
+      // Da vicino il cerchio si stringe: a misura fissa, passandogli accanto, attraversava tutto lo schermo.
+      const halfView = camera.position.distanceTo(a.ring.position) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      a.ring.scale.setScalar(Math.min(1, (RING_MAX_VIEW * halfView) / ANCHOR_RING_RADIUS) * (1 + Math.sin(t * 6) * 0.08));
       a.head.emissive.set(show ? '#5a1410' : '#000000');
     }
     const canThread = !!near && near.pos.y > pos.y;
@@ -1005,6 +1022,7 @@ async function main(): Promise<void> {
   // puntatore; col tocco no.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && mode === 'playing') setMode('paused');
+    sfx.setHidden(document.hidden);
   });
   document.addEventListener('pointerlockchange', () => {
     if (!document.pointerLockElement && mode === 'playing') setMode('paused');
@@ -1039,11 +1057,13 @@ async function main(): Promise<void> {
 
   // Inquadratura del titolo: la camera gira piano attorno al rocchetto di partenza.
   follow.snap(pos);
-  let last = performance.now();
+  // Il primo fotogramma dura zero. Il suo orario può essere più vecchio di `performance.now()` letto qui (macchina
+  // carica): con un tempo negativo lo schiacciamento cresceva invece di calare e il corpo di Spool spariva.
+  let last: number | null = null;
   let acc = 0;
   renderer.setAnimationLoop((now) => {
     loading.finish();
-    const frame = (now - last) / 1000;
+    const frame = last === null ? 0 : (now - last) / 1000;
     const dt = Math.min(0.1, frame);
     last = now;
     const ratio = resolution.update(frame);
